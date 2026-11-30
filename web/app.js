@@ -18,8 +18,16 @@ const quicksightMetadata = {
   visite: { title: 'Visite, Valutatori, NC e Prescrizioni', subtitle: 'Pianificazione visite, capacità valutatori ed esiti di verifica' },
   workspace: { title: 'La mia scrivania', subtitle: 'Attività e scadenze del profilo sintetico selezionato' }
 };
+const quicksightEditorial = {
+  'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
+  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe collegano la distribuzione provinciale alle singole sedi. La selezione territoriale aggiorna pin, ULSS ed elenco.', mark: '⌖' },
+  autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
+  accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
+  visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta ore impegnate e disponibili per competenza.', mark: '✳' },
+  workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
+};
 const colors = ['#17669f','#20a2a9','#e9a348','#cd6870','#8177ba','#80b46d'];
-const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, renderId: 0 };
+const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
 
@@ -107,6 +115,10 @@ function downloadCsv() {
 function pageHeader(data) {
   const configured = state.bootstrap.quicksight.dashboards.includes(state.view);
   const modeSwitch = quicksightOnly ? '' : `<div class="head-actions"><div class="mode-switch" role="group" aria-label="Modalità di visualizzazione"><button id="previewMode" class="${state.mode === 'preview' ? 'selected' : ''}" aria-pressed="${state.mode === 'preview'}">Dati demo</button><button id="quickMode" class="${state.mode === 'quicksight' ? 'selected' : ''}" aria-pressed="${state.mode === 'quicksight'}">QuickSight${configured ? '' : ' · da collegare'}</button></div></div>`;
+  if (quicksightOnly) {
+    const editorial = quicksightEditorial[state.view];
+    return `<div id="pageHeader" class="editorial-head"><div class="editorial-copy"><span class="editorial-code">${escapeHtml(editorial.code)}</span><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(editorial.summary)}</p></div><div class="editorial-signature" aria-hidden="true"><span>${escapeHtml(editorial.mark)}</span><small>${escapeHtml(editorial.cue)}</small></div></div>`;
+  }
   return `<div id="pageHeader"><div class="eyebrow">Governance degli accreditamenti / ${escapeHtml(labels[state.view])}</div><div class="page-head"><div><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(data.subtitle)}</p></div>${modeSwitch}</div></div>`;
 }
 
@@ -171,9 +183,30 @@ function quicksightPage(data) {
   return `${pageHeader(data)}<section class="panel quicksight-panel" id="quickPanel"><div class="quicksight-intro"><div class="qs-icon">◫</div><h2>${configured ? 'Apertura della dashboard QuickSight' : 'Dashboard QuickSight da collegare'}</h2><p>${configured ? 'Apro la dashboard privata con i dati sintetici e seleziono la sezione richiesta.' : 'La dashboard QuickSight non è configurata in questo ambiente.'}</p>${configured ? '<div class="loading">Collegamento in corso…</div>' : quicksightOnly ? '' : '<button class="primary-button" id="backToPreview">Esplora i dati demo</button>'}</div></section>`;
 }
 
+function embedGuidance(view) {
+  if (view === 'workspace') return '<strong>Profilo dimostrativo</strong><span>Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.</span>';
+  const editorial = quicksightEditorial[view];
+  return `<strong>Filtri e lettura</strong><span>Usa i filtri del foglio sopra i visual. ${escapeHtml(editorial.cue)}.</span>`;
+}
+
+function flushPendingView() {
+  if (state.embedLoading || !state.pendingView) return;
+  const nextView = state.pendingView;
+  state.pendingView = null;
+  if (nextView === state.view) return;
+  state.view = nextView;
+  state.search = '';
+  state.type = '';
+  render();
+  window.scrollTo(0, 0);
+}
+
 function bindModeButtons() {
   if (quicksightOnly) return;
-  document.getElementById('previewMode').onclick = () => { state.mode = 'preview'; state.embedExperience = null; render(); };
+  document.getElementById('previewMode').onclick = () => {
+    state.mode = 'preview'; state.embedExperience = null; state.embedLoading = false;
+    state.embedLoaded = false; state.pendingView = null; render();
+  };
   document.getElementById('quickMode').onclick = () => { state.mode = 'quicksight'; render(); };
 }
 
@@ -214,9 +247,19 @@ async function render() {
     state.data = data;
     if (reuseEmbed) {
       document.getElementById('pageHeader').outerHTML = pageHeader(state.data);
+      document.querySelector('.embed-guidance').innerHTML = embedGuidance(view);
       document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
       bindModeButtons();
-      await state.embedExperience.setSelectedSheetId(state.bootstrap.quicksight.sheets[view]);
+      state.embedLoading = true;
+      try {
+        await state.embedExperience.setSelectedSheetId(state.bootstrap.quicksight.sheets[view]);
+      } catch (error) {
+        const message = document.getElementById('embedMessage');
+        if (message) message.textContent = `Cambio di foglio non riuscito: ${error.message || 'ricarica la pagina e riprova.'}`;
+      } finally {
+        state.embedLoading = false;
+        flushPendingView();
+      }
       return;
     }
     main.innerHTML = state.mode === 'preview' ? previewPage(state.data) : quicksightPage(state.data);
@@ -236,32 +279,49 @@ async function render() {
       tableRows();
     } else if (state.bootstrap.quicksight.dashboards.includes(view)) {
       try {
+        state.embedLoading = true;
+        state.embedLoaded = false;
         const result = await getJson(`/api/embed/${view}`);
         if (renderId !== state.renderId) return;
         if (!window.QuickSightEmbedding?.createEmbeddingContext) throw new Error('Client QuickSight non disponibile.');
-        const guidance = view === 'workspace'
-          ? '<strong>Profilo dimostrativo</strong><span>Seleziona il profilo nei controlli QuickSight. Questo filtro simula una scrivania personale: tutti i profili sintetici restano consultabili.</span>'
-          : '<strong>Filtri del foglio</strong><span>Usa i controlli sopra i visual QuickSight per filtrare l’intero cruscotto selezionato.</span>';
+        const guidance = embedGuidance(view);
         document.getElementById('quickPanel').innerHTML = `<div class="embed-guidance">${guidance}</div><div id="embedContainer" class="embed-container" aria-label="Dashboard QuickSight"></div><div id="embedMessage" class="embed-message" role="status"></div>`;
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
           { locale: 'it-IT', sheetOptions: { initialSheetId: state.bootstrap.quicksight.sheets[view], singleSheet: true }, toolbarOptions: { export: true, reset: true, undoRedo: true },
-            ...(quicksightOnly ? { themeOptions: { themeOverride: quicksightTheme } } : {}),
+            themeOptions: { themeOverride: quicksightTheme },
             onMessage: event => {
-            const message = document.getElementById('embedMessage');
-            if (message && event.eventName === 'ERROR_OCCURRED') message.textContent = `QuickSight: ${event.message?.errorCode || 'errore di caricamento'}. Ricarica la pagina per ottenere una nuova sessione.`;
-          } }
+              if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {
+                state.embedLoaded = true;
+                if (state.embedExperience) { state.embedLoading = false; flushPendingView(); }
+              }
+              const message = document.getElementById('embedMessage');
+              if (message && event.eventName === 'ERROR_OCCURRED') {
+                state.embedLoading = false;
+                message.textContent = `QuickSight: ${event.message?.errorCode || 'errore di caricamento'}. Ricarica la pagina per ottenere una nuova sessione.`;
+                flushPendingView();
+              }
+            } }
         );
+        if (state.embedLoaded) { state.embedLoading = false; flushPendingView(); }
       } catch (error) {
         state.embedExperience = null;
-        document.getElementById('quickPanel').innerHTML = `<div class="error-message">${escapeHtml(error.message)}</div>`;
+        state.embedLoading = false;
+        const panel = document.getElementById('quickPanel');
+        if (panel) panel.innerHTML = `<div class="error-message">${escapeHtml(error.message || 'Connessione QuickSight non riuscita. Ricarica la pagina e riprova.')}</div>`;
+        flushPendingView();
       }
     } else if (!quicksightOnly) document.getElementById('backToPreview').onclick = () => { state.mode = 'preview'; render(); };
-  } catch (error) { main.innerHTML = `<div class="error-message">Impossibile caricare il cruscotto: ${escapeHtml(error.message)}</div>`; }
+  } catch (error) { state.embedLoading = false; main.innerHTML = `<div class="error-message">Impossibile caricare il cruscotto: ${escapeHtml(error.message || 'ricarica la pagina e riprova.')}</div>`; }
 }
 
-document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => { state.view = button.dataset.view; state.search = ''; state.type = ''; document.getElementById('sidebar').classList.remove('open'); render(); window.scrollTo(0, 0); }));
+document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
+  document.getElementById('sidebar').classList.remove('open');
+  if (state.mode === 'quicksight' && state.embedLoading) { state.pendingView = button.dataset.view; return; }
+  state.view = button.dataset.view; state.search = ''; state.type = '';
+  render(); window.scrollTo(0, 0);
+}));
 document.getElementById('menuButton').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('closeDialog').onclick = () => dialog.close();
 state.bootstrap = await getJson('/api/bootstrap');

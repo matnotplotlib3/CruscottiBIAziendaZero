@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quicksightTheme } from '../web/quicksight-theme.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = path.join(here, '..', 'config.local.json');
@@ -9,6 +10,8 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const dashboardId = config.dashboards?.['control-tower'];
 if (!config.analysisId || !dashboardId || !config.userArn) throw new Error('analysisId, dashboards.control-tower e userArn sono obbligatori in config.local.json.');
 const snapshot = JSON.parse(fs.readFileSync(path.join(here, 'schemas.snapshot.json'), 'utf8'));
+const themeId = 'az-governance-bi-theme';
+const themeArn = `arn:aws:quicksight:${snapshot.region}:${snapshot.account}:theme/${themeId}`;
 const byName = new Map(snapshot.datasets.map(item => [item.name, item]));
 const dataset = {
   ct: 'vw_bi_control_tower_sintesi_mock.csv',
@@ -29,6 +32,10 @@ const dataset = {
 
 const definition = {
   DataSetIdentifierDeclarations: snapshot.datasets.map(({ name, arn }) => ({ Identifier: name, DataSetArn: arn })),
+  CalculatedFields: [
+    { DataSetIdentifier: dataset.evaluators, Name: 'Ore impegnate', Expression: '{ore_impegnate}' },
+    { DataSetIdentifier: dataset.evaluators, Name: 'Ore disponibili', Expression: '{ore_disponibili}' }
+  ],
   Sheets: [],
   FilterGroups: []
 };
@@ -55,12 +62,25 @@ function measure(ds, name, visualId, aggregation = 'COUNT') {
 function title(text) { return { Visibility: 'VISIBLE', FormatText: { PlainText: text } }; }
 function subtitle(text) { return { Visibility: 'VISIBLE', FormatText: { PlainText: text } }; }
 
-function kpi(id, label, ds, field, aggregation, detail) {
+function kpi(id, label, ds, field, aggregation, detail, { trendDate, trendColor = '#168C93' } = {}) {
+  const hasTrend = Boolean(trendDate);
   return { KPIVisual: {
     VisualId: id, Title: title(label), Subtitle: subtitle(detail),
     ChartConfiguration: {
-      FieldWells: { Values: [measure(ds, field, id, aggregation)] },
-      KPIOptions: { PrimaryValueFontConfiguration: { FontSize: { Absolute: '32px' } } }
+      FieldWells: {
+        Values: [measure(ds, field, id, aggregation)],
+        ...(hasTrend ? { TrendGroups: [dimension(ds, trendDate, id, 'MONTH')] } : {})
+      },
+      KPIOptions: {
+        PrimaryValueFontConfiguration: { FontSize: { Absolute: '32px' } },
+        ...(hasTrend ? {
+          PrimaryValueDisplayType: 'ACTUAL',
+          SecondaryValue: { Visibility: 'HIDDEN' },
+          TrendArrows: { Visibility: 'HIDDEN' },
+          VisualLayoutOptions: { StandardLayout: { Type: 'VERTICAL' } },
+          Sparkline: { Type: 'AREA', Color: trendColor, Visibility: 'VISIBLE', TooltipVisibility: 'VISIBLE' }
+        } : {})
+      }
     }
   } };
 }
@@ -119,6 +139,40 @@ function treemap(id, label, ds, group, value, aggregation = 'COUNT') {
     ChartConfiguration: {
       FieldWells: { TreeMapAggregatedFieldWells: { Groups: [dimension(ds, group, id)], Sizes: [measure(ds, value, id, aggregation)] } },
       DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }
+    }
+  } };
+}
+function boxplot(id, label, ds, group, value) {
+  const rawValue = { NumericalMeasureField: { FieldId: fieldId(id, value, 'val'), Column: col(ds, value) } };
+  return { BoxPlotVisual: {
+    VisualId: id, Title: title(label), Subtitle: subtitle('Mediana, quartili e valori anomali'),
+    ChartConfiguration: {
+      FieldWells: { BoxPlotAggregatedFieldWells: {
+        GroupBy: [dimension(ds, group, id)], Values: [rawValue]
+      } },
+      BoxPlotOptions: { OutlierVisibility: 'VISIBLE', StyleOptions: { FillStyle: 'SOLID' } },
+      VisualPalette: { ChartColor: '#257DE0' }
+    }
+  } };
+}
+function radar(id, label, ds, category, values) {
+  const readable = { ore_impegnate: 'Ore impegnate', ore_disponibili: 'Ore disponibili' };
+  return { RadarChartVisual: {
+    VisualId: id, Title: title(label), Subtitle: subtitle('Ore impegnate e disponibili nel periodo del campione'),
+    ChartConfiguration: {
+      FieldWells: { RadarChartAggregatedFieldWells: {
+        Category: [dimension(ds, category, id)],
+        Values: values.map(value => ({ NumericalMeasureField: {
+          FieldId: fieldId(id, value, 'val'),
+          Column: { DataSetIdentifier: ds, ColumnName: readable[value] || value },
+          AggregationFunction: { SimpleNumericalAggregation: 'SUM' }
+        } }))
+      } },
+      Shape: 'POLYGON', AxesRangeScale: 'SHARED',
+      AlternateBandColorsVisibility: 'HIDDEN',
+      CategoryAxis: { TickLabelOptions: { LabelOptions: { Visibility: 'HIDDEN' } } },
+      BaseSeriesSettings: { AreaStyleSettings: { Visibility: 'VISIBLE' } },
+      Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE' }
     }
   } };
 }
@@ -235,9 +289,9 @@ function table(id, label, ds, columns) {
         PinnedFieldOptions: { PinnedLeftFields: [fieldId(id, columns[0], 'col')] }
       },
       TableOptions: {
-        HeaderStyle: { BackgroundColor: '#14334F', FontConfiguration: { FontColor: '#FFFFFF', FontSize: { Absolute: '13px' } }, Height: 42, TextWrap: 'WRAP', VerticalTextAlignment: 'MIDDLE' },
-        CellStyle: { BackgroundColor: '#FFFFFF', FontConfiguration: { FontColor: '#183B58', FontSize: { Absolute: '13px' } }, Height: 40, VerticalTextAlignment: 'MIDDLE', TextWrap: 'NONE' },
-        RowAlternateColorOptions: { Status: 'ENABLED', RowAlternateColors: ['#EDF4F8'] }
+        HeaderStyle: { BackgroundColor: '#0B2E38', FontConfiguration: { FontColor: '#FFFFFF', FontSize: { Absolute: '13px' } }, Height: 42, TextWrap: 'WRAP', VerticalTextAlignment: 'MIDDLE' },
+        CellStyle: { BackgroundColor: '#FFFFFF', FontConfiguration: { FontColor: '#173544', FontSize: { Absolute: '13px' } }, Height: 40, VerticalTextAlignment: 'MIDDLE', TextWrap: 'NONE' },
+        RowAlternateColorOptions: { Status: 'ENABLED', RowAlternateColors: ['#F1F6F6'] }
       }
     }
   } };
@@ -250,7 +304,7 @@ function table(id, label, ds, columns) {
   return visual;
 }
 function textBox(id, heading, description) {
-  const content = `<text-box><inline font-size="20px" color="#14334F"><b>${heading}</b></inline><br/><inline font-size="12px" color="#4B6780">${description} · dati sintetici aggiornati al 22/11/2026</inline></text-box>`;
+  const content = `<text-box><inline font-size="22px" color="#0B2E38"><b>${heading}</b></inline><br/><inline font-size="12px" color="#496978">${description} · dati sintetici dimostrativi</inline></text-box>`;
   return { SheetTextBoxId: id, Content: content };
 }
 function element(id, type, column, span, row, height, background) {
@@ -258,23 +312,35 @@ function element(id, type, column, span, row, height, background) {
   if (background) {
     result.BackgroundStyle = { Visibility: 'VISIBLE', Color: background };
     result.BorderRadius = '8px';
-    result.Padding = '10px';
+    result.Padding = '14px';
   }
   return result;
 }
 const layouts = {
-  'az-control-tower': { charts: [[0, 14, 6, 17], [14, 22, 6, 17], [0, 36, 24, 11]], detail: [0, 36, 36, 17] },
+  'az-control-tower': { charts: [[0, 10, 7, 17], [10, 12, 7, 17], [22, 14, 7, 17], [0, 36, 25, 10]], detail: [0, 36, 36, 17] },
   'az-strutture': { charts: [[0, 18, 6, 18], [18, 18, 6, 18], [0, 23, 25, 13], [23, 13, 25, 13]], extras: [[0, 36, 57, 15]], detail: [0, 36, 39, 17] },
-  'az-autorizzazione': { charts: [[0, 36, 6, 16], [0, 21, 23, 13], [21, 15, 23, 13]], detail: [0, 36, 37, 17] },
-  'az-accreditamento': { charts: [[0, 36, 6, 16], [0, 21, 23, 15], [21, 15, 23, 15]], extras: [[0, 36, 57, 15]], detail: [0, 36, 39, 17] },
-  'az-visite': { charts: [[0, 36, 6, 17], [0, 14, 24, 13], [14, 22, 24, 13]], extras: [[0, 36, 55, 14]], detail: [0, 36, 38, 16] },
-  'az-scrivania': { charts: [[0, 22, 27, 15], [22, 14, 27, 15]], detail: [0, 36, 6, 20] }
+  'az-autorizzazione': { charts: [[0, 23, 7, 17], [23, 13, 7, 17], [0, 36, 25, 11]], detail: [0, 36, 37, 17] },
+  'az-accreditamento': { charts: [[0, 22, 7, 18], [22, 14, 7, 18], [0, 36, 26, 12]], extras: [[0, 36, 57, 15]], detail: [0, 36, 39, 17] },
+  'az-visite': { charts: [[0, 18, 7, 17], [18, 18, 7, 17], [0, 13, 25, 13], [13, 23, 25, 13]], extras: [[0, 36, 55, 14]], detail: [0, 36, 38, 16] },
+  'az-scrivania': { charts: [[21, 15, 7, 18], [0, 36, 27, 12]], detail: [0, 21, 7, 18] }
 };
 function sheet(id, name, heading, description, kpis, charts, detail, extras = []) {
   const visuals = [...kpis, ...charts, detail, ...extras];
   const headerId = `${id}-header`;
-  const elements = [element(headerId, 'TEXT_BOX', 0, 36, 0, 2, '#EAF3F8')];
-  kpis.forEach((item, index) => elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', index * 9, 9, 2, 3, '#F6F9FC')));
+  const elements = [element(headerId, 'TEXT_BOX', 0, 36, 0, 2, '#E8F3F1')];
+  const kpiWidths = {
+    'az-control-tower': [12, 8, 8, 8],
+    'az-strutture': [9, 9, 9, 9],
+    'az-autorizzazione': [10, 8, 10, 8],
+    'az-accreditamento': [12, 8, 8, 8],
+    'az-visite': [10, 8, 9, 9],
+    'az-scrivania': [9, 9, 9, 9]
+  }[id];
+  let kpiColumn = 0;
+  kpis.forEach((item, index) => {
+    elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', kpiColumn, kpiWidths[index], 2, 4, index === 0 ? '#EAF5F2' : '#FFFFFF'));
+    kpiColumn += kpiWidths[index];
+  });
   const placement = layouts[id];
   charts.forEach((item, index) => elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', ...placement.charts[index], '#FFFFFF')));
   elements.push(element(Object.values(detail)[0].VisualId, 'VISUAL', ...placement.detail, '#FFFFFF'));
@@ -302,9 +368,10 @@ sheet('az-control-tower', '01 · Direzionale', 'Control Tower', 'Procedimenti, r
   kpi('ct-risk', 'A rischio SLA', dataset.ct, 'procedimento_id', 'COUNT', 'Fuori SLA o rischio alto/medio'),
   kpi('ct-days', 'Tempo medio netto', dataset.ct, 'giorni_netti', 'AVERAGE', 'Giorni, sospensioni escluse')
 ], [
+  kpi('ct-intake', 'Avvii nel mese', dataset.ct, 'procedimento_id', 'COUNT', 'Conteggio mensile con andamento storico', { trendDate: 'data_avvio' }),
   treemap('ct-risk-tree', 'Composizione del rischio SLA', dataset.ct, 'classe_rischio_sla', 'procedimento_id'),
-  bar('ct-status', 'Procedimenti per stato', dataset.ct, 'stato_corrente', 'procedimento_id'),
-  line('ct-sla-timeline', 'Scadenze SLA per mese', dataset.ct, 'data_scadenza_sla', 'procedimento_id')
+  line('ct-sla-timeline', 'Scadenze SLA per mese', dataset.ct, 'data_scadenza_sla', 'procedimento_id'),
+  bar('ct-status', 'Procedimenti per stato', dataset.ct, 'stato_corrente', 'procedimento_id')
 ], table('ct-detail', 'Registro procedimenti', dataset.ct, ['numero_procedimento', 'tipologia_procedimento', 'struttura_id', 'stato_corrente', 'fase_corrente', 'data_scadenza_sla']));
 categoryFilter('ct-open-only', dataset.ct, 'stato_corrente', ['Chiuso'], 'az-control-tower', ['ct-open'], 'DOES_NOT_CONTAIN');
 categoryFilter('ct-risk-only', dataset.ct, 'classe_rischio_sla', ['Fuori SLA', 'Alto', 'Medio'], 'az-control-tower', ['ct-risk']);
@@ -330,9 +397,9 @@ sheet('az-autorizzazione', '03 · Autorizzazione', 'Autorizzazione all’eserciz
   kpi('au-days', 'Tempo medio netto', dataset.ct, 'giorni_netti', 'AVERAGE', 'Giorni, sospensioni escluse'),
   kpi('au-overdue', 'Fuori SLA', dataset.ct, 'procedimento_id', 'COUNT', 'Da esaminare')
 ], [
+  boxplot('au-days-distribution', 'Distribuzione dei tempi netti per fase', dataset.ct, 'fase_corrente', 'giorni_netti'),
   sankey('au-priority-flow', 'Priorità delle pratiche → fase corrente', dataset.ct, 'priorita', 'fase_corrente', 'procedimento_id'),
   line('au-trend', 'Avvio dei procedimenti nel tempo', dataset.ct, 'data_avvio', 'procedimento_id'),
-  bar('au-office-days', 'Tempo medio netto per ufficio', dataset.ct, 'ufficio', 'giorni_netti', 'HORIZONTAL', 'AVERAGE', '#4C94A8')
 ], table('au-detail', 'Pratiche di autorizzazione', dataset.ct, ['numero_procedimento', 'struttura_id', 'fase_corrente', 'stato_corrente', 'giorni_netti', 'data_scadenza_sla']));
 categoryFilter('au-type-only', dataset.ct, 'tipologia_procedimento', ['Autorizzazione esercizio'], 'az-autorizzazione');
 categoryFilter('au-open-only', dataset.ct, 'stato_corrente', ['Chiuso'], 'az-autorizzazione', ['au-open'], 'DOES_NOT_CONTAIN');
@@ -361,8 +428,9 @@ sheet('az-visite', '05 · Visite', 'Visite, valutatori e conformità', 'Pianific
   kpi('vi-prescriptions', 'Prescrizioni', dataset.prescriptions, 'prescrizione_id', 'DISTINCT_COUNT', 'Azioni correttive')
 ], [
   heatmap('vi-calendar', 'Carico visite: tipo × mese', dataset.visits, 'tipo_visita', 'data_pianificata', 'visita_id', { dateGranularity: 'MONTH' }),
+  radar('vi-capacity-radar', 'Bilancio di capacità per competenza', dataset.evaluators, 'competenza_prevalente', ['ore_impegnate', 'ore_disponibili']),
   pie('vi-gravity', 'Gravità non conformità', dataset.nc, 'gravita', 'nc_id', { donut: true }),
-  line('vi-schedule', 'Visite pianificate nel tempo', dataset.visits, 'data_pianificata', 'visita_id')
+  boxplot('vi-visit-hours', 'Durata delle visite per tipologia', dataset.visits, 'tipo_visita', 'durata_ore')
 ], table('vi-detail', 'Piano visite', dataset.visits, ['visita_id', 'struttura_id', 'tipo_visita', 'stato_visita', 'data_pianificata', 'esito_visita']), [
   table('vi-assignments', 'Valutatori assegnati', dataset.assignments, ['assegnazione_id', 'visita_id', 'valutatore_id', 'stato_conferma', 'ore_stimate'])
 ]);
@@ -433,12 +501,22 @@ function writeJson(filename, value) {
   fs.writeFileSync(path.join(here, filename), asciiJson + '\n', 'utf8');
 }
 writeJson('analysis-definition.generated.json', definition);
-writeJson('update-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: config.analysisId, Name: 'AZ | BI Accreditamenti - Demo completa', Definition: definition });
+writeJson('create-theme.request.json', {
+  AwsAccountId: snapshot.account, ThemeId: themeId, Name: 'Azienda Zero | Governance BI',
+  BaseThemeId: 'CLASSIC', Configuration: quicksightTheme,
+  Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeTheme', 'quicksight:ListThemeVersions', 'quicksight:ListThemeAliases', 'quicksight:DescribeThemeAlias'] }]
+});
+writeJson('update-theme.request.json', {
+  AwsAccountId: snapshot.account, ThemeId: themeId, Name: 'Azienda Zero | Governance BI',
+  BaseThemeId: 'CLASSIC', Configuration: quicksightTheme
+});
+writeJson('update-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: config.analysisId, Name: 'AZ | BI Accreditamenti - Demo completa', Definition: definition, ThemeArn: themeArn });
 writeJson('create-dashboard.request.json', {
   AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance Accreditamenti - Demo BI', Definition: definition,
+  ThemeArn: themeArn,
   Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeDashboard', 'quicksight:ListDashboardVersions', 'quicksight:QueryDashboard'] }]
 });
 writeJson('update-dashboard.request.json', {
-  AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance Accreditamenti - Demo BI', Definition: definition
+  AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance Accreditamenti - Demo BI', Definition: definition, ThemeArn: themeArn
 });
 console.log(`${definition.Sheets.length} fogli, ${ids.size} visual, ${definition.FilterGroups.length} filtri generati`);

@@ -1,49 +1,49 @@
-// The embedded view inherits the same visual tokens as the surrounding BI portal.
+// Shared by the embedded portal and the persisted QuickSight theme.
 export const quicksightTheme = {
   DataColorPalette: {
-    Colors: ['#17669F', '#169B9F', '#B87924', '#C34D54', '#8177BA', '#6C9D73'],
-    EmptyFillColor: '#E7EFF4',
-    MinMaxGradient: ['#DCEFF0', '#17669F']
+    Colors: ['#257DE0', '#13A99A', '#7469B3', '#DE9B3D', '#527F9A', '#86A96B', '#C65663', '#B35F89'],
+    EmptyFillColor: '#E7EEF0',
+    MinMaxGradient: ['#E4F5F2', '#0B2E38']
   },
   UIColorPalette: {
-    PrimaryForeground: '#153753',
+    PrimaryForeground: '#173544',
     PrimaryBackground: '#FFFFFF',
-    SecondaryForeground: '#31516A',
-    SecondaryBackground: '#F4F7FA',
-    Accent: '#17669F',
+    SecondaryForeground: '#496978',
+    SecondaryBackground: '#F2F5F7',
+    Accent: '#087F80',
     AccentForeground: '#FFFFFF',
-    Danger: '#C34D54',
+    Danger: '#C65663',
     DangerForeground: '#FFFFFF',
-    Warning: '#B87924',
+    Warning: '#AD722A',
     WarningForeground: '#FFFFFF',
-    Success: '#16856E',
+    Success: '#15866C',
     SuccessForeground: '#FFFFFF'
   },
   Sheet: {
-    Background: { Color: '#F4F7FA' },
+    Background: { Color: '#F2F5F7' },
     Tile: {
-      BackgroundColor: '#FFFFFF',
-      Border: { Show: true, Color: '#DCE5EC', Width: '1px' },
-      BorderRadius: '10px',
-      Padding: '12px'
+      BackgroundColor: '#FFFFFFFF',
+      Border: { Show: true, Color: '#D9E5E8FF', Width: '1px' },
+      BorderRadius: '8px',
+      Padding: '14px'
     },
     TileLayout: { Gutter: { Show: true }, Margin: { Show: true } }
   },
   Typography: {
-    FontFamilies: [{ FontFamily: 'Segoe UI' }],
+    FontFamilies: [{ FontFamily: 'sans-serif' }],
     VisualTitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#153753', FontFamily: 'Segoe UI', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: '#173544', FontFamily: 'sans-serif', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
     VisualSubtitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#607487', FontFamily: 'Segoe UI', FontSize: { Absolute: '12px' } },
+      FontConfiguration: { FontColor: '#647D88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
       TextAlignment: 'LEFT'
     },
     ControlTitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#31516A', FontFamily: 'Segoe UI', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: '#315B69', FontFamily: 'sans-serif', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
-    AxisLabelFontConfiguration: { FontColor: '#607487', FontFamily: 'Segoe UI', FontSize: { Absolute: '12px' } },
-    DataLabelFontConfiguration: { FontColor: '#31516A', FontFamily: 'Segoe UI', FontSize: { Absolute: '12px' } }
+    AxisLabelFontConfiguration: { FontColor: '#647D88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
+    DataLabelFontConfiguration: { FontColor: '#315B69', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } }
   }
 };
