@@ -1,49 +1,59 @@
-// Shared by the embedded portal and the persisted QuickSight theme.
+// Shared visual identity for the portal and the persisted QuickSight theme.
+export const biPalette = Object.freeze({
+  balticBlue: '#05668D',
+  teal: '#028090',
+  verdigris: '#00A896',
+  mintLeaf: '#02C39A',
+  cream: '#F0F3BD'
+});
+
 export const quicksightTheme = {
   DataColorPalette: {
-    Colors: ['#257DE0', '#13A99A', '#7469B3', '#DE9B3D', '#527F9A', '#86A96B', '#C65663', '#B35F89'],
-    EmptyFillColor: '#E7EEF0',
-    MinMaxGradient: ['#E4F5F2', '#0B2E38']
+    // QuickSight needs at least eight chart colors; the last four are tonal variants.
+    Colors: [biPalette.balticBlue, biPalette.verdigris, biPalette.teal,
+      biPalette.mintLeaf, '#3B8FA4', '#62B7AB', '#0C5B74', '#7EAFA0'],
+    EmptyFillColor: '#E7EFDE',
+    MinMaxGradient: [biPalette.cream, biPalette.balticBlue]
   },
   UIColorPalette: {
-    PrimaryForeground: '#173544',
+    PrimaryForeground: '#164653',
     PrimaryBackground: '#FFFFFF',
-    SecondaryForeground: '#496978',
-    SecondaryBackground: '#F2F5F7',
-    Accent: '#087F80',
+    SecondaryForeground: '#4A6F75',
+    SecondaryBackground: '#F7F9EE',
+    Accent: biPalette.teal,
     AccentForeground: '#FFFFFF',
-    Danger: '#C65663',
+    Danger: biPalette.balticBlue,
     DangerForeground: '#FFFFFF',
-    Warning: '#AD722A',
+    Warning: biPalette.teal,
     WarningForeground: '#FFFFFF',
-    Success: '#15866C',
+    Success: biPalette.verdigris,
     SuccessForeground: '#FFFFFF'
   },
   Sheet: {
-    Background: { Color: '#F2F5F7' },
+    Background: { Color: '#F7F9F2' },
     Tile: {
       BackgroundColor: '#FFFFFFFF',
-      Border: { Show: true, Color: '#D9E5E8FF', Width: '1px' },
+      Border: { Show: true, Color: '#D9E8E0FF', Width: '1px' },
       BorderRadius: '8px',
-      Padding: '14px'
+      Padding: '16px'
     },
     TileLayout: { Gutter: { Show: true }, Margin: { Show: true } }
   },
   Typography: {
     FontFamilies: [{ FontFamily: 'sans-serif' }],
     VisualTitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#173544', FontFamily: 'sans-serif', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: biPalette.balticBlue, FontFamily: 'sans-serif', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
     VisualSubtitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#647D88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
+      FontConfiguration: { FontColor: '#577A7B', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
       TextAlignment: 'LEFT'
     },
     ControlTitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#315B69', FontFamily: 'sans-serif', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: biPalette.teal, FontFamily: 'sans-serif', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
-    AxisLabelFontConfiguration: { FontColor: '#647D88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
-    DataLabelFontConfiguration: { FontColor: '#315B69', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } }
+    AxisLabelFontConfiguration: { FontColor: '#577A7B', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
+    DataLabelFontConfiguration: { FontColor: biPalette.balticBlue, FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } }
   }
 };

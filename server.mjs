@@ -8,6 +8,11 @@ import { loadData, buildView, buildDetail, buildWorkspace, filtersFor, VIEW_IDS 
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const data = loadData(path.join(root, 'data'));
+const referenceAt = [data.procedures, data.structures, data.units, data.titles, data.accreditations]
+  .flatMap(rows => rows.map(row => row.ultimo_aggiornamento).filter(Boolean)).sort().at(-1) || null;
+const geographyFile = fs.readdirSync(path.join(root, 'data')).find(name => /^vw_bi_strutture_sedi_geografia_mock_\d{8}\.csv$/.test(name));
+const geographyDate = geographyFile?.match(/(\d{4})(\d{2})(\d{2})\.csv$/);
+const geographyAt = geographyDate ? `${geographyDate[1]}-${geographyDate[2]}-${geographyDate[3]}` : null;
 const port = Number(process.env.PORT || 4173);
 const host = '127.0.0.1';
 const configPath = path.join(root, 'config.local.json');
@@ -58,7 +63,7 @@ const server = http.createServer(async (request, response) => {
     if (request.headers.origin && request.headers.origin !== `http://localhost:${port}` && request.headers.origin !== `http://127.0.0.1:${port}`) return json(response, 403, { error: 'Origine non consentita' });
     if (!['GET', 'HEAD'].includes(request.method)) return json(response, 405, { error: 'Metodo non consentito' });
     if (url.pathname === '/api/bootstrap') {
-      return json(response, 200, { apiVersion: 2, views: VIEW_IDS, filters: filtersFor(data), quicksight: { configured: Boolean(config.accountId && config.userArn), dashboards: Object.keys(config.dashboards || {}), sheets: config.sheets || {} } });
+      return json(response, 200, { apiVersion: 2, views: VIEW_IDS, filters: filtersFor(data), freshness: { referenceAt, geographyAt }, quicksight: { configured: Boolean(config.accountId && config.userArn), dashboards: Object.keys(config.dashboards || {}), sheets: config.sheets || {} } });
     }
     if (url.pathname === '/api/workspace') {
       return json(response, 200, buildWorkspace(data, url.searchParams.get('assignee')));

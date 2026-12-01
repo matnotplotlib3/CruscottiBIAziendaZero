@@ -23,10 +23,10 @@ const quicksightEditorial = {
   strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe collegano la distribuzione provinciale alle singole sedi. La selezione territoriale aggiorna pin, ULSS ed elenco.', mark: '⌖' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
-  visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta ore impegnate e disponibili per competenza.', mark: '✳' },
+  visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
-const colors = ['#17669f','#20a2a9','#e9a348','#cd6870','#8177ba','#80b46d'];
+const colors = ['#05668d','#00a896','#028090','#02c39a','#3b8fa4','#62b7ab'];
 const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
@@ -184,9 +184,38 @@ function quicksightPage(data) {
 }
 
 function embedGuidance(view) {
-  if (view === 'workspace') return '<strong>Profilo dimostrativo</strong><span>Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.</span>';
   const editorial = quicksightEditorial[view];
-  return `<strong>Filtri e lettura</strong><span>Usa i filtri del foglio sopra i visual. ${escapeHtml(editorial.cue)}.</span>`;
+  const guidance = view === 'workspace'
+    ? 'Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.'
+    : `Usa i controlli del foglio per filtrare i visual. ${editorial.cue}.`;
+  const referenceAt = state.bootstrap.freshness?.referenceAt;
+  const geographyAt = state.bootstrap.freshness?.geographyAt;
+  const freshness = view === 'strutture' && geographyAt
+    ? `Geografia ${formatDisplayDate(geographyAt)} · base ${formatDisplayDate(referenceAt)}`
+    : referenceAt ? `Riferimento campione ${formatDisplayDate(referenceAt)}` : 'Data del campione non disponibile';
+  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri del cruscotto'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span><button class="reset-filters" id="resetFilters" type="button">Reimposta filtri</button></div>`;
+}
+
+function bindResetFilters() {
+  const button = document.getElementById('resetFilters');
+  if (!button) return;
+  button.disabled = state.embedLoading || !state.embedExperience;
+  button.onclick = async () => {
+    if (!state.embedExperience || state.embedLoading) return;
+    state.embedLoading = true;
+    button.disabled = true;
+    const message = document.getElementById('embedMessage');
+    try {
+      await state.embedExperience.reset();
+      if (message) message.textContent = 'Filtri reimpostati.';
+    } catch (error) {
+      if (message) message.textContent = `Impossibile reimpostare i filtri: ${error.message || 'riprova.'}`;
+    } finally {
+      state.embedLoading = false;
+      button.disabled = false;
+      flushPendingView();
+    }
+  };
 }
 
 function flushPendingView() {
@@ -258,6 +287,7 @@ async function render() {
         if (message) message.textContent = `Cambio di foglio non riuscito: ${error.message || 'ricarica la pagina e riprova.'}`;
       } finally {
         state.embedLoading = false;
+        bindResetFilters();
         flushPendingView();
       }
       return;
@@ -286,6 +316,7 @@ async function render() {
         if (!window.QuickSightEmbedding?.createEmbeddingContext) throw new Error('Client QuickSight non disponibile.');
         const guidance = embedGuidance(view);
         document.getElementById('quickPanel').innerHTML = `<div class="embed-guidance">${guidance}</div><div id="embedContainer" class="embed-container" aria-label="Dashboard QuickSight"></div><div id="embedMessage" class="embed-message" role="status"></div>`;
+        bindResetFilters();
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
@@ -294,7 +325,7 @@ async function render() {
             onMessage: event => {
               if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {
                 state.embedLoaded = true;
-                if (state.embedExperience) { state.embedLoading = false; flushPendingView(); }
+                if (state.embedExperience) { state.embedLoading = false; bindResetFilters(); flushPendingView(); }
               }
               const message = document.getElementById('embedMessage');
               if (message && event.eventName === 'ERROR_OCCURRED') {
@@ -304,7 +335,7 @@ async function render() {
               }
             } }
         );
-        if (state.embedLoaded) { state.embedLoading = false; flushPendingView(); }
+        if (state.embedLoaded) { state.embedLoading = false; bindResetFilters(); flushPendingView(); }
       } catch (error) {
         state.embedExperience = null;
         state.embedLoading = false;
