@@ -22,11 +22,11 @@ function call(command, args) {
   return JSON.parse(output);
 }
 
-const list = call('list-data-sets', []).DataSetSummaries;
+const list = call('list-data-sets', ['--query', 'DataSetSummaries[].{Name:Name,DataSetId:DataSetId,Arn:Arn}']);
 const usedByAnalysis = new Map();
 if (config.analysisId) {
-  const analysis = call('describe-analysis-definition', ['--analysis-id', config.analysisId]);
-  for (const entry of analysis.Definition.DataSetIdentifierDeclarations || []) usedByAnalysis.set(entry.Identifier, entry.DataSetArn);
+  const declarations = call('describe-analysis-definition', ['--analysis-id', config.analysisId, '--query', 'Definition.DataSetIdentifierDeclarations']);
+  for (const entry of declarations || []) usedByAnalysis.set(entry.Identifier, entry.DataSetArn);
 }
 const datasets = [];
 for (const name of files) {
@@ -36,8 +36,8 @@ for (const name of files) {
   const selected = override ? matches.find(row => row.DataSetId === override)
     : matches.find(row => row.Arn === usedByAnalysis.get(name)) || (matches.length === 1 ? matches[0] : null);
   if (!selected) throw new Error(`Più dataset con nome ${name}: indica l'ID giusto in datasetIds di config.local.json.`);
-  const response = call('describe-data-set', ['--data-set-id', selected.DataSetId]);
-  datasets.push({ name, id: selected.DataSetId, arn: selected.Arn, columns: response.DataSet.OutputColumns.map(({ Name, Type }) => ({ name: Name, type: Type })) });
-  process.stdout.write(`Verificato ${name}: ${response.DataSet.OutputColumns.length} colonne\n`);
+  const columns = call('describe-data-set', ['--data-set-id', selected.DataSetId, '--query', 'DataSet.OutputColumns']);
+  datasets.push({ name, id: selected.DataSetId, arn: selected.Arn, columns: columns.map(({ Name, Type }) => ({ name: Name, type: Type })) });
+  process.stdout.write(`Verificato ${name}: ${columns.length} colonne\n`);
 }
 fs.writeFileSync(path.join(here, 'schemas.snapshot.json'), JSON.stringify({ account, region, datasets }, null, 2) + '\n');

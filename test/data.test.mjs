@@ -52,7 +52,7 @@ test('domain-specific summaries respect the selected territory', () => {
 test('geographic demo has one valid Veneto pin per site', () => {
   const csv = readFileSync(new URL('../data/vw_bi_strutture_sedi_geografia_mock_20261125.csv', import.meta.url), 'utf8');
   const sites = parseCsv(csv);
-  assert.equal(sites.length, 72);
+  assert.equal(sites.length, 360);
   assert.equal(new Set(sites.map(site => site.sede_id)).size, sites.length);
   assert.equal(new Set(sites.map(site => site.provincia)).size, 7);
   assert.equal(new Set(sites.map(site => site.ulss_nome)).size, 9);
