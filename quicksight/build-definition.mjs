@@ -82,7 +82,7 @@ function calculatedDimension(ds, name, visualId) {
 function title(text) { return { Visibility: 'VISIBLE', FormatText: { PlainText: text } }; }
 function subtitle(text) { return { Visibility: 'VISIBLE', FormatText: { PlainText: text } }; }
 
-function kpi(id, label, ds, field, aggregation, detail, { trendDate, trendColor = biPalette.verdigris } = {}) {
+function kpi(id, label, ds, field, aggregation, detail, { trendDate, trendColor = biPalette.turquoiseSurf } = {}) {
   const hasTrend = Boolean(trendDate);
   return { KPIVisual: {
     VisualId: id, Title: title(label), Subtitle: subtitle(detail),
@@ -120,7 +120,7 @@ function ratioKpi(id, label, ds, calculatedField, detail) {
     }
   } };
 }
-function bar(id, label, ds, category, value, orientation = 'HORIZONTAL', aggregation = 'COUNT', color = biPalette.teal) {
+function bar(id, label, ds, category, value, orientation = 'HORIZONTAL', aggregation = 'COUNT', color = biPalette.brightTealBlue) {
   const categoryField = dimension(ds, category, id);
   const valueField = measure(ds, value, id, aggregation);
   const valueId = Object.values(valueField)[0].FieldId;
@@ -151,7 +151,7 @@ function line(id, label, ds, date, value, aggregation = 'COUNT') {
     ChartConfiguration: {
       FieldWells: { LineChartAggregatedFieldWells: { Category: [dimension(ds, date, id, 'MONTH')], Values: [measure(ds, value, id, aggregation)] } },
       DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' },
-      VisualPalette: { ChartColor: biPalette.teal }
+      VisualPalette: { ChartColor: biPalette.brightTealBlue }
     }
   } };
 }
@@ -165,7 +165,7 @@ function heatmap(id, label, ds, row, column, value, { dateGranularity = 'DAY', a
         Values: [measure(ds, value, id, aggregation)]
       } },
       DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' },
-      ColorScale: { ColorFillType: 'GRADIENT', Colors: [{ Color: biPalette.cream }, { Color: biPalette.mintLeaf }, { Color: biPalette.balticBlue }] }
+      ColorScale: { ColorFillType: 'GRADIENT', Colors: [{ Color: biPalette.lightCyan }, { Color: biPalette.frostedBlue }, { Color: biPalette.deepTwilight }] }
     }
   } };
 }
@@ -187,7 +187,7 @@ function boxplot(id, label, ds, group, value) {
         GroupBy: [dimension(ds, group, id)], Values: [rawValue]
       } },
       BoxPlotOptions: { OutlierVisibility: 'VISIBLE', StyleOptions: { FillStyle: 'SOLID' } },
-      VisualPalette: { ChartColor: biPalette.balticBlue }
+      VisualPalette: { ChartColor: biPalette.deepTwilight }
     }
   } };
 }
@@ -314,15 +314,15 @@ const tableWidths = {
   sede_nome: '235px', provincia: '145px', comune: '155px', ulss_nome: '190px', stato_sede: '130px'
 };
 const tableStatusColors = {
-  stato_corrente: { Chiuso: '#DDF5E8', Sospeso: '#F0F3BD' },
-  stato_struttura: { Attiva: '#DDF5E8', Sospesa: '#F0F3BD', Cessata: '#DCE9E6' },
-  stato_titolo: { Valido: '#DDF5E8', Sospeso: '#F0F3BD', Scaduto: '#DCE9E6' },
-  stato_richiesta: { Conclusa: '#DDF5E8', Sospeso: '#F0F3BD' },
-  stato_parere: { Ricevuto: '#DDF5E8', 'In attesa': '#F0F3BD', 'Mancante oltre termine': '#DCE9E6' },
-  stato_visita: { Eseguita: '#DDF5E8', Pianificata: '#E2F1F0', Annullata: '#DCE9E6' },
-  stato_azione: { Completata: '#DDF5E8', Scaduta: '#DCE9E6' },
-  priorita: { Alta: '#DCE9E6', Media: '#F0F3BD', Ordinaria: '#E2F1F0' },
-  stato_sede: { Attiva: '#DDF5E8', Sospesa: '#F0F3BD', Cessata: '#DCE9E6' }
+  stato_corrente: { Chiuso: '#E3F6FB', Sospeso: '#E7F2FC' },
+  stato_struttura: { Attiva: '#E3F6FB', Sospesa: '#E7F2FC', Cessata: '#E2E8FA' },
+  stato_titolo: { Valido: '#E3F6FB', Sospeso: '#E7F2FC', Scaduto: '#E2E8FA' },
+  stato_richiesta: { Conclusa: '#E3F6FB', Sospeso: '#E7F2FC' },
+  stato_parere: { Ricevuto: '#E3F6FB', 'In attesa': '#E7F2FC', 'Mancante oltre termine': '#E2E8FA' },
+  stato_visita: { Eseguita: '#E3F6FB', Pianificata: '#EEF8FC', Annullata: '#E2E8FA' },
+  stato_azione: { Completata: '#E3F6FB', Scaduta: '#E2E8FA' },
+  priorita: { Alta: '#E2E8FA', Media: '#E7F2FC', Ordinaria: '#EEF8FC' },
+  stato_sede: { Attiva: '#E3F6FB', Sospesa: '#E7F2FC', Cessata: '#E2E8FA' }
 };
 function table(id, label, ds, columns) {
   const visual = { TableVisual: {
@@ -337,9 +337,9 @@ function table(id, label, ds, columns) {
         PinnedFieldOptions: { PinnedLeftFields: [fieldId(id, columns[0], 'col')] }
       },
       TableOptions: {
-        HeaderStyle: { BackgroundColor: biPalette.balticBlue, FontConfiguration: { FontColor: '#FFFFFF', FontSize: { Absolute: '13px' } }, Height: 42, TextWrap: 'WRAP', VerticalTextAlignment: 'MIDDLE' },
-        CellStyle: { BackgroundColor: '#FFFFFF', FontConfiguration: { FontColor: '#164653', FontSize: { Absolute: '13px' } }, Height: 40, VerticalTextAlignment: 'MIDDLE', TextWrap: 'NONE' },
-        RowAlternateColorOptions: { Status: 'ENABLED', RowAlternateColors: ['#F5F9F2'] }
+        HeaderStyle: { BackgroundColor: biPalette.deepTwilight, FontConfiguration: { FontColor: '#FFFFFF', FontSize: { Absolute: '13px' } }, Height: 42, TextWrap: 'WRAP', VerticalTextAlignment: 'MIDDLE' },
+        CellStyle: { BackgroundColor: '#FFFFFF', FontConfiguration: { FontColor: '#172B59', FontSize: { Absolute: '13px' } }, Height: 40, VerticalTextAlignment: 'MIDDLE', TextWrap: 'NONE' },
+        RowAlternateColorOptions: { Status: 'ENABLED', RowAlternateColors: ['#F4FAFD'] }
       }
     }
   } };
@@ -352,7 +352,7 @@ function table(id, label, ds, columns) {
   return visual;
 }
 function textBox(id, heading, description) {
-  const content = `<text-box><inline font-size="22px" color="${biPalette.balticBlue}"><b>${heading}</b></inline><br/><inline font-size="12px" color="#4A6F75">${description} · dati sintetici dimostrativi</inline></text-box>`;
+  const content = `<text-box><inline font-size="22px" color="${biPalette.deepTwilight}"><b>${heading}</b></inline><br/><inline font-size="12px" color="#39577A">${description} · dati sintetici dimostrativi</inline></text-box>`;
   return { SheetTextBoxId: id, Content: content };
 }
 function element(id, type, column, span, row, height, background) {
@@ -375,7 +375,7 @@ const layouts = {
 function sheet(id, name, heading, description, kpis, charts, detail) {
   const visuals = [...kpis, ...charts, detail];
   const headerId = `${id}-header`;
-  const elements = [element(headerId, 'TEXT_BOX', 0, 36, 0, 2, biPalette.cream)];
+  const elements = [element(headerId, 'TEXT_BOX', 0, 36, 0, 2, biPalette.lightCyan)];
   const kpiWidths = {
     'az-control-tower': [12, 8, 8, 8],
     'az-strutture': [9, 9, 9, 9],
@@ -386,11 +386,11 @@ function sheet(id, name, heading, description, kpis, charts, detail) {
   }[id];
   let kpiColumn = 0;
   kpis.forEach((item, index) => {
-    elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', kpiColumn, kpiWidths[index], 2, 5, index === 0 ? '#E3F5E9' : '#FFFFFF'));
+    elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', kpiColumn, kpiWidths[index], 2, 5, index === 0 ? '#E2F6FC' : '#FFFFFF'));
     kpiColumn += kpiWidths[index];
   });
   const placement = layouts[id];
-  charts.forEach((item, index) => elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', ...placement.charts[index], index === 0 ? '#F9FBF0' : '#FFFFFF')));
+  charts.forEach((item, index) => elements.push(element(Object.values(item)[0].VisualId, 'VISUAL', ...placement.charts[index], index === 0 ? '#F4FAFD' : '#FFFFFF')));
   elements.push(element(Object.values(detail)[0].VisualId, 'VISUAL', ...placement.detail, '#FFFFFF'));
   definition.Sheets.push({
     SheetId: id, Name: name, ContentType: 'INTERACTIVE',

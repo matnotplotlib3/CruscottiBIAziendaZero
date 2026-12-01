@@ -26,7 +26,7 @@ const quicksightEditorial = {
   visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
-const colors = ['#05668d','#00a896','#028090','#02c39a','#3b8fa4','#62b7ab'];
+const colors = ['#03045e', '#0077b6', '#00b4d8', '#5e60ce', '#4361a1', '#0096c7'];
 const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
@@ -63,7 +63,7 @@ function chartDonut(chart) {
     offset += length;
     return part;
   }).join('');
-  return `<div class="donut-layout"><svg class="donut-graphic" viewBox="0 0 176 176" role="img" aria-label="${escapeHtml(chart.title)}">${arcs}<circle cx="88" cy="88" r="43" fill="#fff"/><text x="88" y="83" text-anchor="middle" font-size="25" font-weight="800" fill="#163b56">${formatNumber(total)}</text><text x="88" y="103" text-anchor="middle" font-size="11" fill="#8295a3">totale</text></svg><div class="donut-legend">${values.map(([name, value], i) => `<div class="legend-item"><span class="legend-swatch" style="background:${colors[i]}"></span><span>${escapeHtml(name)}</span><b>${formatNumber(value)}</b></div>`).join('')}</div></div>`;
+  return `<div class="donut-layout"><svg class="donut-graphic" viewBox="0 0 176 176" role="img" aria-label="${escapeHtml(chart.title)}">${arcs}<circle cx="88" cy="88" r="43" fill="#fff"/><text x="88" y="83" text-anchor="middle" font-size="25" font-weight="800" fill="#03045e">${formatNumber(total)}</text><text x="88" y="103" text-anchor="middle" font-size="11" fill="#526b88">totale</text></svg><div class="donut-legend">${values.map(([name, value], i) => `<div class="legend-item"><span class="legend-swatch" style="background:${colors[i]}"></span><span>${escapeHtml(name)}</span><b>${formatNumber(value)}</b></div>`).join('')}</div></div>`;
 }
 
 function chartPanel(chart, className = '') {
@@ -149,7 +149,7 @@ function domainSections(data) {
   }
   if (state.view === 'accreditamento') {
     const max = Math.max(1, ...focus.entities.map(item => item.received + item.pending));
-    const entities = `<div class="opinion-matrix"><div class="matrix-key"><span>Ricevuti</span><span>Pendenti</span></div>${focus.entities.map(item => `<div class="opinion-row"><strong>${escapeHtml(item.label)}</strong><div class="opinion-track" style="--matrix-width:${(item.received + item.pending) / max * 100}%"><span style="flex:${item.received};background:#1e9699"></span><span style="flex:${item.pending};background:#d58b38"></span></div><small>${item.pending} pendenti</small></div>`).join('')}</div>`;
+    const entities = `<div class="opinion-matrix"><div class="matrix-key"><span>Ricevuti</span><span>Pendenti</span></div>${focus.entities.map(item => `<div class="opinion-row"><strong>${escapeHtml(item.label)}</strong><div class="opinion-track" style="--matrix-width:${(item.received + item.pending) / max * 100}%"><span style="flex:${item.received};background:#0077b6"></span><span style="flex:${item.pending};background:#5e60ce"></span></div><small>${item.pending} pendenti</small></div>`).join('')}</div>`;
     return `<section class="domain-grid domain-grid--accreditamento" aria-label="Pareri e rinnovi">${panel('Pareri per ente', 'Ricevuti e ancora in attesa', entities, 'feature-panel--lead')}${panel('Rinnovi in agenda', 'Richieste ordinate per scadenza', queue(focus.renewals, item => formatDisplayDate(item.value)))}${chartPanel(data.charts[0])}</section>`;
   }
   const schedule = `<div class="schedule-list">${focus.schedule.length ? focus.schedule.map(item => `<button class="schedule-item" data-focus-id="${escapeHtml(item.id)}"><time datetime="${escapeHtml(item.date)}">${escapeHtml(formatDisplayDate(item.date))}</time><span><strong>${escapeHtml(item.structure)}</strong><small>${escapeHtml(item.label)} · ${escapeHtml(item.status)}</small></span></button>`).join('') : '<div class="empty">Nessuna visita futura nel perimetro selezionato</div>'}</div>`;

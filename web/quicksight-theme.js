@@ -1,39 +1,41 @@
 // Shared visual identity for the portal and the persisted QuickSight theme.
 export const biPalette = Object.freeze({
-  balticBlue: '#05668D',
-  teal: '#028090',
-  verdigris: '#00A896',
-  mintLeaf: '#02C39A',
-  cream: '#F0F3BD'
+  deepTwilight: '#03045E',
+  brightTealBlue: '#0077B6',
+  turquoiseSurf: '#00B4D8',
+  frostedBlue: '#90E0EF',
+  lightCyan: '#CAF0F8'
 });
 
 export const quicksightTheme = {
   DataColorPalette: {
-    // QuickSight needs at least eight chart colors; the last four are tonal variants.
-    Colors: [biPalette.balticBlue, biPalette.verdigris, biPalette.teal,
-      biPalette.mintLeaf, '#3B8FA4', '#62B7AB', '#0C5B74', '#7EAFA0'],
-    EmptyFillColor: '#E7EFDE',
-    MinMaxGradient: [biPalette.cream, biPalette.balticBlue]
+    // Nine saturated colors keep the nine ULSS map pins distinct on a pale basemap.
+    // The last two preserve the lighter source colors for larger filled areas.
+    Colors: [biPalette.deepTwilight, biPalette.brightTealBlue, biPalette.turquoiseSurf,
+      '#5E60CE', '#023E8A', '#006D8F', '#4361A1', '#0096C7', '#7B78CF',
+      biPalette.frostedBlue, biPalette.lightCyan],
+    EmptyFillColor: '#E6F3F9',
+    MinMaxGradient: [biPalette.lightCyan, biPalette.deepTwilight]
   },
   UIColorPalette: {
-    PrimaryForeground: '#164653',
+    PrimaryForeground: biPalette.deepTwilight,
     PrimaryBackground: '#FFFFFF',
-    SecondaryForeground: '#4A6F75',
-    SecondaryBackground: '#F7F9EE',
-    Accent: biPalette.teal,
+    SecondaryForeground: '#39577A',
+    SecondaryBackground: '#F3FAFD',
+    Accent: biPalette.brightTealBlue,
     AccentForeground: '#FFFFFF',
-    Danger: biPalette.balticBlue,
+    Danger: biPalette.deepTwilight,
     DangerForeground: '#FFFFFF',
-    Warning: biPalette.teal,
+    Warning: '#5E60CE',
     WarningForeground: '#FFFFFF',
-    Success: biPalette.verdigris,
+    Success: biPalette.brightTealBlue,
     SuccessForeground: '#FFFFFF'
   },
   Sheet: {
-    Background: { Color: '#F7F9F2' },
+    Background: { Color: '#F5FBFE' },
     Tile: {
       BackgroundColor: '#FFFFFFFF',
-      Border: { Show: true, Color: '#D9E8E0FF', Width: '1px' },
+      Border: { Show: true, Color: '#CDEAF2FF', Width: '1px' },
       BorderRadius: '8px',
       Padding: '16px'
     },
@@ -42,18 +44,18 @@ export const quicksightTheme = {
   Typography: {
     FontFamilies: [{ FontFamily: 'sans-serif' }],
     VisualTitleFontConfiguration: {
-      FontConfiguration: { FontColor: biPalette.balticBlue, FontFamily: 'sans-serif', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: biPalette.deepTwilight, FontFamily: 'sans-serif', FontSize: { Absolute: '16px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
     VisualSubtitleFontConfiguration: {
-      FontConfiguration: { FontColor: '#577A7B', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
+      FontConfiguration: { FontColor: '#526B88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
       TextAlignment: 'LEFT'
     },
     ControlTitleFontConfiguration: {
-      FontConfiguration: { FontColor: biPalette.teal, FontFamily: 'sans-serif', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
+      FontConfiguration: { FontColor: biPalette.brightTealBlue, FontFamily: 'sans-serif', FontSize: { Absolute: '13px' }, FontWeight: { Name: 'BOLD' } },
       TextAlignment: 'LEFT'
     },
-    AxisLabelFontConfiguration: { FontColor: '#577A7B', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
-    DataLabelFontConfiguration: { FontColor: biPalette.balticBlue, FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } }
+    AxisLabelFontConfiguration: { FontColor: '#526B88', FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } },
+    DataLabelFontConfiguration: { FontColor: biPalette.deepTwilight, FontFamily: 'sans-serif', FontSize: { Absolute: '12px' } }
   }
 };
