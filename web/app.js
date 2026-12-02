@@ -4,6 +4,7 @@ import { quicksightTheme } from './quicksight-theme.js';
 const labels = {
   'control-tower': 'Control Tower',
   strutture: 'Strutture e titoli',
+  mezzi: 'Mezzi e provvedimenti',
   autorizzazione: 'Autorizzazione',
   accreditamento: 'Accreditamento',
   visite: 'Visite e valutatori',
@@ -12,7 +13,8 @@ const labels = {
 const quicksightOnly = document.body.dataset.variant === 'quicksight-only';
 const quicksightMetadata = {
   'control-tower': { title: 'Direzionale e Control Tower', subtitle: 'Stato dei procedimenti, tempi, rischio SLA e priorità operative' },
-  strutture: { title: 'Strutture, UdO, Titoli e Scadenze', subtitle: 'Perimetro autorizzato e titoli, con conteggi distinti per struttura' },
+  strutture: { title: 'Strutture, UdO, Titoli e Scadenze', subtitle: 'Soggetti, sedi e unità di offerta del territorio' },
+  mezzi: { title: 'Parco Mezzi e Provvedimenti', subtitle: 'Tipologie, chilometraggio e titoli collegati ai mezzi' },
   autorizzazione: { title: 'Autorizzazione all’Esercizio', subtitle: 'Istruttorie, fasi, sospensioni e tempi del procedimento' },
   accreditamento: { title: 'Accreditamento, Pareri e Rinnovi', subtitle: 'Domande, rinnovi, pareri pendenti e avanzamento' },
   visite: { title: 'Visite, Valutatori, NC e Prescrizioni', subtitle: 'Pianificazione visite, capacità valutatori ed esiti di verifica' },
@@ -21,6 +23,7 @@ const quicksightMetadata = {
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
   strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe collegano la distribuzione provinciale alle singole sedi. La selezione territoriale aggiorna pin, ULSS ed elenco.', mark: '⌖' },
+  mezzi: { code: 'Parco mezzi', cue: 'Dotazione e titoli', summary: 'La composizione del parco e la distribuzione dei chilometri aiutano a leggere stato, anzianità e provvedimenti.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
   visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
@@ -180,7 +183,7 @@ function workspacePage(data) {
 
 function quicksightPage(data) {
   const configured = state.bootstrap.quicksight.dashboards.includes(state.view);
-  return `${pageHeader(data)}<section class="panel quicksight-panel" id="quickPanel"><div class="quicksight-intro"><div class="qs-icon">◫</div><h2>${configured ? 'Apertura della dashboard QuickSight' : 'Dashboard QuickSight da collegare'}</h2><p>${configured ? 'Apro la dashboard privata con i dati sintetici e seleziono la sezione richiesta.' : 'La dashboard QuickSight non è configurata in questo ambiente.'}</p>${configured ? '<div class="loading">Collegamento in corso…</div>' : quicksightOnly ? '' : '<button class="primary-button" id="backToPreview">Esplora i dati demo</button>'}</div></section>`;
+  return `${pageHeader(data)}<section class="panel quicksight-panel" id="quickPanel"><div class="quicksight-intro"><div class="qs-icon">◫</div><h2>${configured ? 'Apertura della dashboard QuickSight' : 'Dashboard QuickSight da collegare'}</h2><p>${configured ? 'Apro la dashboard privata e seleziono la sezione richiesta.' : 'La dashboard QuickSight non è configurata in questo ambiente.'}</p>${configured ? '<div class="loading">Collegamento in corso…</div>' : quicksightOnly ? '' : '<button class="primary-button" id="backToPreview">Esplora i dati demo</button>'}</div></section>`;
 }
 
 function embedGuidance(view) {
@@ -188,9 +191,10 @@ function embedGuidance(view) {
   const guidance = view === 'workspace'
     ? 'Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.'
     : `Usa i controlli del foglio per filtrare i visual. ${editorial.cue}.`;
-  const referenceAt = state.bootstrap.freshness?.referenceAt;
+  const referenceAt = quicksightOnly ? state.bootstrap.quicksight?.compactUpdatedAt : state.bootstrap.freshness?.referenceAt;
   const geographyAt = state.bootstrap.freshness?.geographyAt;
-  const freshness = view === 'strutture' && geographyAt
+  const freshness = quicksightOnly && referenceAt ? `Pacchetto dati ${formatDisplayDate(referenceAt)} · origine mista`
+    : view === 'strutture' && geographyAt
     ? `Geografia ${formatDisplayDate(geographyAt)} · base ${formatDisplayDate(referenceAt)}`
     : referenceAt ? `Riferimento campione ${formatDisplayDate(referenceAt)}` : 'Data del campione non disponibile';
   return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri del cruscotto'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span><button class="reset-filters" id="resetFilters" type="button">Reimposta filtri</button></div>`;

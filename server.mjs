@@ -63,7 +63,7 @@ const server = http.createServer(async (request, response) => {
     if (request.headers.origin && request.headers.origin !== `http://localhost:${port}` && request.headers.origin !== `http://127.0.0.1:${port}`) return json(response, 403, { error: 'Origine non consentita' });
     if (!['GET', 'HEAD'].includes(request.method)) return json(response, 405, { error: 'Metodo non consentito' });
     if (url.pathname === '/api/bootstrap') {
-      return json(response, 200, { apiVersion: 2, views: VIEW_IDS, filters: filtersFor(data), freshness: { referenceAt, geographyAt }, quicksight: { configured: Boolean(config.accountId && config.userArn), dashboards: Object.keys(config.dashboards || {}), sheets: config.sheets || {} } });
+      return json(response, 200, { apiVersion: 2, views: VIEW_IDS, filters: filtersFor(data), freshness: { referenceAt, geographyAt }, quicksight: { configured: Boolean(config.accountId && config.userArn), dashboards: Object.keys(config.dashboards || {}), sheets: config.sheets || {}, compactUpdatedAt: config.compactUpdatedAt || null } });
     }
     if (url.pathname === '/api/workspace') {
       return json(response, 200, buildWorkspace(data, url.searchParams.get('assignee')));
@@ -76,7 +76,7 @@ const server = http.createServer(async (request, response) => {
     }
     if (url.pathname.startsWith('/api/embed/')) {
       const view = url.pathname.split('/').pop();
-      if (!VIEW_IDS.includes(view) && view !== 'workspace') return json(response, 404, { error: 'Vista sconosciuta' });
+      if (!config.dashboards || !Object.hasOwn(config.dashboards, view)) return json(response, 404, { error: 'Vista sconosciuta' });
       if (!config.dashboards?.[view]) return json(response, 409, { error: 'Dashboard QuickSight non ancora configurata per questa vista.' });
       try { return json(response, 200, { url: await embedUrl(view) }); }
       catch (error) { return json(response, 503, { error: error.message, code: error.name || 'EmbedError' }); }
@@ -87,7 +87,7 @@ const server = http.createServer(async (request, response) => {
       const detail = buildDetail(data, view, decodeURIComponent(id));
       return detail ? json(response, 200, detail) : json(response, 404, { error: 'Record non trovato' });
     }
-    const relative = url.pathname === '/' ? '/index.html' : url.pathname;
+    const relative = url.pathname === '/' ? '/quicksight-only.html' : url.pathname;
     const webRoot = path.join(root, 'web');
     const file = path.resolve(webRoot, '.' + relative);
     if (!file.startsWith(webRoot + path.sep)) return json(response, 403, { error: 'Accesso negato' });

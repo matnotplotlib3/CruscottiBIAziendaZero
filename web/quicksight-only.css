@@ -36,6 +36,7 @@ body[data-variant="quicksight-only"] .environment-pill { background: var(--light
 body[data-variant="quicksight-only"] .user-avatar { background: #e1f4fb; color: var(--deep-twilight); }
 body[data-variant="quicksight-only"] main { max-width: 1680px; padding: 28px 32px 58px; }
 body[data-variant="quicksight-only"] #main[data-view="strutture"] { --section-accent: var(--bright-teal-blue); --section-wash: #e0f5fc; }
+body[data-variant="quicksight-only"] #main[data-view="mezzi"] { --section-accent: #1b8fc1; --section-wash: #e7f2fc; }
 body[data-variant="quicksight-only"] #main[data-view="autorizzazione"] { --section-accent: var(--turquoise-surf); --section-wash: #e3f1fc; }
 body[data-variant="quicksight-only"] #main[data-view="accreditamento"] { --section-accent: var(--cool-violet); --section-wash: #e6ecfb; }
 body[data-variant="quicksight-only"] #main[data-view="visite"] { --section-accent: #0096c7; --section-wash: #dcf4fb; }
