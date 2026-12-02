@@ -22,7 +22,7 @@ const quicksightMetadata = {
 };
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
-  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe collegano la distribuzione provinciale alle singole sedi. La selezione territoriale aggiorna pin, ULSS ed elenco.', mark: '⌖' },
+  strutture: { code: 'Territorio', cue: 'Dalla densità alle sedi', summary: 'La mappa di densità mostra dove si concentrano le sedi. Il filtro Provincia aggiorna entrambe le mappe, le ULSS e l’elenco.', mark: '⌖' },
   mezzi: { code: 'Parco mezzi', cue: 'Dotazione e titoli', summary: 'La composizione del parco e la distribuzione dei chilometri aiutano a leggere stato, anzianità e provvedimenti.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
