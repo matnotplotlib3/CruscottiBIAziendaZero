@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { biPalette, quicksightTheme } from '../web/quicksight-theme.js';
+import { dashboardOwnerActions, themeOwnerActions } from './owner-permissions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = path.join(here, '..', 'config.local.json');
@@ -541,7 +542,7 @@ writeJson('analysis-definition.generated.json', definition);
 writeJson('create-theme.request.json', {
   AwsAccountId: snapshot.account, ThemeId: themeId, Name: 'Azienda Zero | Governance BI',
   BaseThemeId: 'CLASSIC', Configuration: quicksightTheme,
-  Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeTheme', 'quicksight:ListThemeVersions', 'quicksight:ListThemeAliases', 'quicksight:DescribeThemeAlias'] }]
+  Permissions: [{ Principal: config.userArn, Actions: themeOwnerActions }]
 });
 writeJson('update-theme.request.json', {
   AwsAccountId: snapshot.account, ThemeId: themeId, Name: 'Azienda Zero | Governance BI',
@@ -551,7 +552,7 @@ writeJson('update-analysis.request.json', { AwsAccountId: snapshot.account, Anal
 writeJson('create-dashboard.request.json', {
   AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance Accreditamenti - Demo BI', Definition: definition,
   ThemeArn: themeArn,
-  Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeDashboard', 'quicksight:ListDashboardVersions', 'quicksight:QueryDashboard'] }]
+  Permissions: [{ Principal: config.userArn, Actions: dashboardOwnerActions }]
 });
 writeJson('update-dashboard.request.json', {
   AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance Accreditamenti - Demo BI', Definition: definition, ThemeArn: themeArn

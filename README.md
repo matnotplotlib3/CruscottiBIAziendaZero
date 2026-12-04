@@ -55,6 +55,8 @@ aws quicksight update-data-set --cli-input-json file://quicksight/geo-dataset-up
 
 `update-data-set` avvia una nuova ingestione SPICE. Verificarla prima di aggiornare l'analisi o la dashboard. Prima di eseguire lo script geografico, salvare la risposta di `describe-data-set` in `quicksight/geo-dataset-before.snapshot.json`; lo script usa tale backup come base per preservare la configurazione esistente. Le richieste generate `create-compact-analysis.request.json` e `create-compact-dashboard.request.json` servono alla prima creazione. Per una dashboard già esistente usare le richieste `update-compact-analysis.request.json` e `update-compact-dashboard.request.json`, verificare lo stato di entrambe e poi chiamare `update-dashboard-published-version` sulla versione creata. La dashboard resta privata nell'account; pubblicare una versione QuickSight non la espone sul web pubblico.
 
+Le richieste di creazione assegnano a `config.userArn` i permessi di proprietario dell'analisi, della dashboard e del tema. L'analisi **AZ | BI compatti 2026** contiene i grafici modificabili; la dashboard pubblicata è la versione da consultare e va ripubblicata dopo le modifiche. I dataset e le relative origini file richiedono permessi di modifica separati. Lo script `quicksight/owner-permissions.mjs` centralizza le azioni assegnate ai nuovi asset.
+
 ## Architettura e limiti
 
 ```text

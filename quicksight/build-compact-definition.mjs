@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { biPalette } from '../web/quicksight-theme.js';
+import { analysisOwnerActions, dashboardOwnerActions } from './owner-permissions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(fs.readFileSync(path.join(here, '..', 'config.local.json'), 'utf8'));
@@ -307,8 +308,8 @@ function write(filename, payload) {
   fs.writeFileSync(path.join(here, filename), json + '\n');
 }
 write('compact-analysis-definition.generated.json', definition);
-write('create-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: ['quicksight:RestoreAnalysis','quicksight:UpdateAnalysisPermissions','quicksight:DeleteAnalysis','quicksight:DescribeAnalysisPermissions','quicksight:QueryAnalysis','quicksight:DescribeAnalysis','quicksight:UpdateAnalysis'] }] });
-write('create-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeDashboard','quicksight:ListDashboardVersions','quicksight:QueryDashboard'] }] });
+write('create-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: analysisOwnerActions }] });
+write('create-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: dashboardOwnerActions }] });
 write('update-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn });
 write('update-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn });
 console.log(`${snapshot.datasets.length} dataset, ${definition.Sheets.length} fogli, ${visualIds.length} visual, ${definition.FilterGroups.length} filtri`);
