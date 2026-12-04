@@ -27,6 +27,7 @@ const analysisId = config.compactAnalysisId || 'az-governance-bi-compact';
 const themeArn = `arn:aws:quicksight:${snapshot.region}:${snapshot.account}:theme/az-governance-bi-theme`;
 const definition = {
   DataSetIdentifierDeclarations: snapshot.datasets.map(item => ({ Identifier: item.name, DataSetArn: item.arn })),
+  ParameterDeclarations: [{ StringParameterDeclaration: { Name: 'ProvinciaFocus', ParameterValueType: 'SINGLE_VALUED', DefaultValues: { StaticValues: ['TUTTE'] } } }],
   CalculatedFields: [
     { DataSetIdentifier: dataset.ct, Name: 'Pratica aperta', Expression: "ifelse({stato_corrente}='Concluso' OR {stato_corrente}='Annullato',0,1)" },
     { DataSetIdentifier: dataset.ct, Name: 'Pratica a rischio', Expression: "ifelse({classe_rischio_sla}='Fuori SLA' OR {classe_rischio_sla}='Alto' OR {classe_rischio_sla}='Medio',1,0)" },
@@ -35,7 +36,8 @@ const definition = {
     { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'01 · Protocollazione',{ordine_fase}=2,'02 · Verifica formale',{ordine_fase}=3,'03 · Istruttoria documentale',{ordine_fase}=4,'04 · Integrazioni',{ordine_fase}=5,'05 · Valutazione tecnica',{ordine_fase}=6,'06 · Programmazione visita',{ordine_fase}=7,'07 · Visita eseguita','08 · Parere conclusivo')" },
     { DataSetIdentifier: dataset.events, Name: 'Data scadenza evento', Expression: "parseDate({data_scadenza},'yyyy-MM-dd')" },
     { DataSetIdentifier: dataset.requests, Name: 'Richiesta con integrazione', Expression: "ifelse({flag_integrazione_aperta}='true',{richiesta_id},NULL)" },
-    { DataSetIdentifier: dataset.vehicles, Name: 'Mezzo attivo', Expression: "ifelse({mezzo_stato_descrizione}='Attivo',1,0)" }
+    { DataSetIdentifier: dataset.vehicles, Name: 'Mezzo attivo', Expression: "ifelse({mezzo_stato_descrizione}='Attivo',1,0)" },
+    { DataSetIdentifier: dataset.sites, Name: 'Provincia visibile', Expression: "ifelse(${ProvinciaFocus}='TUTTE' OR {provincia_mappa}=${ProvinciaFocus},1,0)" }
   ],
   Sheets: [], FilterGroups: []
 };
@@ -106,17 +108,50 @@ function treemap(visualId, title, ds, group, value, aggregate = 'COUNT') {
   return visual('TreeMapVisual', visualId, title, { TreeMapAggregatedFieldWells: { Groups: [dim(ds, group, visualId)], Sizes: [val(ds, value, visualId, aggregate)] } },
     { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' } });
 }
-function densityMap(visualId, title) {
+function siteTooltip(visualId) {
   const ds = dataset.sites;
-  const chart = visual('GeospatialMapVisual', visualId, title, { GeospatialMapAggregatedFieldWells: {
-    Geospatial: [dim(ds, 'latitudine', visualId), dim(ds, 'longitudine', visualId)]
-  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'HEATMAP' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: { SelectedTooltipType: 'BASIC', TooltipVisibility: 'VISIBLE' } });
-  chart.GeospatialMapVisual.Subtitle = caption('Densità delle sedi · usa il filtro Provincia per esplorare il territorio');
+  const uniqueValue = (name, label) => ({ ColumnTooltipItem: {
+    Column: column(ds, name), Label: label, Visibility: 'VISIBLE',
+    Aggregation: { AttributeAggregationFunction: { SimpleAttributeAggregation: 'UNIQUE_VALUE', ValueForMultipleValues: 'Più sedi nello stesso punto' } }
+  } });
+  return { SelectedTooltipType: 'DETAILED', TooltipVisibility: 'VISIBLE', FieldBasedTooltip: {
+    TooltipTitleType: 'NONE', AggregationVisibility: 'HIDDEN', TooltipFields: [
+      uniqueValue('denominazione', 'Sede'),
+      uniqueValue('comune_denominazione', 'Comune'),
+      { FieldTooltipItem: { FieldId: id(visualId, 'latitudine', 'dim'), Visibility: 'HIDDEN' } },
+      { FieldTooltipItem: { FieldId: id(visualId, 'longitudine', 'dim'), Visibility: 'HIDDEN' } },
+      { FieldTooltipItem: { FieldId: id(visualId, 'ulss_nome', 'dim'), Label: 'ULSS', Visibility: 'VISIBLE' } },
+      { FieldTooltipItem: { FieldId: id(visualId, 'sede_id', 'val'), Label: 'Sedi nel punto', Visibility: 'VISIBLE' } }
+    ]
+  } };
+}
+function provinceTooltip(visualId) {
+  return { SelectedTooltipType: 'DETAILED', TooltipVisibility: 'VISIBLE', FieldBasedTooltip: {
+    TooltipTitleType: 'NONE', AggregationVisibility: 'HIDDEN', TooltipFields: [
+      { FieldTooltipItem: { FieldId: id(visualId, 'provincia_mappa', 'dim'), Label: 'Provincia', Visibility: 'VISIBLE' } },
+      { FieldTooltipItem: { FieldId: id(visualId, 'sede_id', 'val'), Label: 'Sedi', Visibility: 'VISIBLE' } }
+    ]
+  } };
+}
+function provinceMap(visualId, title) {
+  const ds = dataset.sites;
+  const chart = visual('FilledMapVisual', visualId, title, { FilledMapAggregatedFieldWells: {
+    Geospatial: [dim(ds, 'provincia_mappa', visualId)],
+    Values: [val(ds, 'sede_id', visualId, 'DISTINCT_COUNT')]
+  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: provinceTooltip(visualId) });
+  chart.FilledMapVisual.Subtitle = caption('Passa su una provincia e clicca per filtrare le sedi nel territorio');
+  chart.FilledMapVisual.GeocodingPreferences = ['Belluno','Padova','Rovigo','Treviso','Venezia','Vicenza','Verona'].map(county => ({
+    RequestKey: { County: county }, Preference: { GeocoderHierarchy: { Country: 'Italy', State: 'Veneto', County: county } }
+  }));
+  chart.FilledMapVisual.Actions = [{ CustomActionId: `${visualId}-province-filter`, Name: 'Esplora provincia', Trigger: 'DATA_POINT_CLICK', Status: 'ENABLED', ActionOperations: [
+    { NavigationOperation: { LocalNavigationConfiguration: { TargetSheetId: 'az-strutture' } } },
+    { SetParametersOperation: { ParameterValueConfigurations: [{ DestinationParameterName: 'ProvinciaFocus', Value: { SourceField: id(visualId, 'provincia_mappa', 'dim') } }] } }
+  ] }];
   return chart;
 }
 function pinMap(visualId, title) {
   return visual('GeospatialMapVisual', visualId, title, { GeospatialMapAggregatedFieldWells: { Geospatial: [dim(dataset.sites, 'latitudine', visualId), dim(dataset.sites, 'longitudine', visualId)], Colors: [dim(dataset.sites, 'ulss_nome', visualId)], Values: [val(dataset.sites, 'sede_id', visualId, 'COUNT')] } },
-    { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: { SelectedTooltipType: 'BASIC', TooltipVisibility: 'VISIBLE' } });
+    { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: siteTooltip(visualId) });
 }
 const labels = {
   numero_procedimento: 'Pratica', tipologia_procedimento: 'Tipo procedimento', denominazione_soggetto: 'Soggetto', stato_corrente: 'Stato', fase_corrente: 'Fase', data_scadenza_sla: 'Scadenza SLA', giorni_netti: 'Giorni netti',
@@ -149,13 +184,20 @@ function sheet(sheetId, name, heading, subtitle, kpis, charts, placements, detai
 function categoryFilter(filterId, ds, field, values, sheetId, targetIds, operator = 'CONTAINS') {
   definition.FilterGroups.push({ FilterGroupId: filterId, CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ CategoryFilter: { FilterId: `${filterId}-filter`, Column: column(ds, field), Configuration: { FilterListConfiguration: { MatchOperator: operator, CategoryValues: values, NullOption: 'NON_NULLS_ONLY' } } } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: sheetId, Scope: targetIds ? 'SELECTED_VISUALS' : 'ALL_VISUALS', ...(targetIds ? { VisualIds: targetIds } : {}) }] } } });
 }
+function layoutControls(target) {
+  const elements = [
+    ...(target.ParameterControls || []).map(item => ({ ElementId: item.Dropdown.ParameterControlId, ElementType: 'PARAMETER_CONTROL' })),
+    ...(target.FilterControls || []).map(item => ({ ElementId: item.Dropdown.FilterControlId, ElementType: 'FILTER_CONTROL' }))
+  ].map((item, index) => ({ ...item, ColumnIndex: index * 6, ColumnSpan: 6, RowIndex: 0, RowSpan: 1 }));
+  target.SheetControlLayouts = [{ Configuration: { GridLayout: { Elements: elements, CanvasSizeOptions: { ScreenCanvasSizeOptions: { ResizeOption: 'RESPONSIVE' } } } } }];
+}
 function control(sheetId, controlId, ds, field, title, { type = 'MULTI_SELECT', defaultValues = [], targetIds = null } = {}) {
   const target = definition.Sheets.find(item => item.SheetId === sheetId);
   const filterId = `${controlId}-filter`;
   definition.FilterGroups.push({ FilterGroupId: controlId, CrossDataset: 'ALL_DATASETS', Status: 'ENABLED', Filters: [{ CategoryFilter: { FilterId: filterId, Column: column(ds, field), Configuration: { FilterListConfiguration: { MatchOperator: 'CONTAINS', NullOption: 'ALL_VALUES', ...(defaultValues.length ? { CategoryValues: defaultValues } : { SelectAllOptions: 'FILTER_ALL_VALUES' }) } } } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: sheetId, Scope: targetIds ? 'SELECTED_VISUALS' : 'ALL_VISUALS', ...(targetIds ? { VisualIds: targetIds } : {}) }] } } });
   target.FilterControls ||= [];
   target.FilterControls.push({ Dropdown: { FilterControlId: `${controlId}-control`, SourceFilterId: filterId, Title: title, Type: type } });
-  target.SheetControlLayouts = [{ Configuration: { GridLayout: { Elements: target.FilterControls.map((item, index) => ({ ElementId: item.Dropdown.FilterControlId, ElementType: 'FILTER_CONTROL', ColumnIndex: index * 6, ColumnSpan: 6, RowIndex: 0, RowSpan: 1 })), CanvasSizeOptions: { ScreenCanvasSizeOptions: { ResizeOption: 'RESPONSIVE' } } } } }];
+  layoutControls(target);
 }
 
 sheet('az-control-tower', '01 · Direzionale', 'Control Tower', 'Procedimenti, tempi e rischio SLA', [
@@ -178,13 +220,18 @@ sheet('az-strutture','02 · Territorio','Strutture, sedi e titoli','Soggetti, Ud
   kpi('st-udo','Unità di offerta',dataset.udo,'udo_id','DISTINCT_COUNT','Conteggio distinto tra sedi'),
   kpi('st-titles','Titoli',dataset.titles,'titolo_id','DISTINCT_COUNT','Atti e titoli collegati')
 ], [
-  densityMap('st-province','Concentrazione delle sedi'),
+  provinceMap('st-province','Sedi per provincia'),
   pinMap('st-pins','Sedi geolocalizzate · colore per ULSS'),
   pie('st-title-types','Tipologie di titolo',dataset.titles,'titolo_tipo_descrizione','titolo_id','DISTINCT_COUNT'),
   treemap('st-ulss','Distribuzione delle sedi per ULSS',dataset.sites,'ulss_nome','sede_id','DISTINCT_COUNT')
 ], [[0,18,7,20],[18,18,7,20],[0,14,27,13],[14,22,27,13]], table('st-detail','Elenco sedi nel territorio',dataset.sites,['sede_id','denominazione','provincia_sigla','comune_denominazione','ulss_nome','sede_stato_descrizione']));
 const siteVisuals = ['st-sites', 'st-province', 'st-pins', 'st-ulss', 'st-detail'];
-control('az-strutture','st-province-filter',dataset.sites,'provincia_sigla','Provincia',{ targetIds: siteVisuals });
+categoryFilter('st-veneto-only', dataset.sites, 'provincia_sigla', ['BL', 'PD', 'RO', 'TV', 'VE', 'VI', 'VR'], 'az-strutture', siteVisuals);
+definition.FilterGroups.push({ FilterGroupId: 'st-province-focus', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-province-focus-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'Provincia visibile' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: siteVisuals }] } } });
+const sitesSheet = definition.Sheets.find(item => item.SheetId === 'az-strutture');
+sitesSheet.CustomActionDefaults = { highlightOperation: { Trigger: 'DATA_POINT_HOVER' } };
+sitesSheet.ParameterControls = [{ Dropdown: { ParameterControlId: 'st-province-parameter-control', SourceParameterName: 'ProvinciaFocus', Title: 'Provincia', Type: 'SINGLE_SELECT', SelectableValues: { Values: ['TUTTE', 'Belluno', 'Padova', 'Rovigo', 'Treviso', 'Venezia', 'Vicenza', 'Verona'] } } }];
+layoutControls(sitesSheet);
 control('az-strutture','st-ulss-filter',dataset.sites,'ulss_nome','ULSS',{ targetIds: siteVisuals });
 
 sheet('az-mezzi','03 · Mezzi','Parco mezzi e provvedimenti','Tipologie, anzianità e titoli collegati',[
@@ -272,4 +319,6 @@ function write(filename, payload) {
 write('compact-analysis-definition.generated.json', definition);
 write('create-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: ['quicksight:RestoreAnalysis','quicksight:UpdateAnalysisPermissions','quicksight:DeleteAnalysis','quicksight:DescribeAnalysisPermissions','quicksight:QueryAnalysis','quicksight:DescribeAnalysis','quicksight:UpdateAnalysis'] }] });
 write('create-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: ['quicksight:DescribeDashboard','quicksight:ListDashboardVersions','quicksight:QueryDashboard'] }] });
+write('update-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn });
+write('update-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn });
 console.log(`${snapshot.datasets.length} dataset, ${definition.Sheets.length} fogli, ${visualIds.length} visual, ${definition.FilterGroups.length} filtri`);

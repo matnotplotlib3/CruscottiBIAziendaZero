@@ -31,7 +31,7 @@ Se la sessione SSO scade, eseguire di nuovo `aws sso login --profile "AU/AC"` in
 
 Ogni foglio ha controlli di filtro, pulsante **Reimposta filtri** nel portale e una sola tabella di dettaglio. Il pulsante reimposta la sessione QuickSight incorporata. I controlli filtrano i visual applicabili; i KPI costruiti su dataset diversi possono richiedere chiavi comuni per essere filtrati insieme. I conteggi delle viste accorpate usano ID distinti: una richiesta con più pareri, una visita con più assegnazioni o una non conformità con più prescrizioni viene contata una sola volta nel KPI padre.
 
-La mappa delle province filtra i pin, la distribuzione ULSS e la tabella delle sedi; le ULSS sono categorie amministrative, non poligoni cartografici. I campi `tipo_base_demo` e `flag_base_demo` rappresentano una classificazione simulata e non sono usati come basi reali. La provincia dei mezzi è quella della **sede legale del titolare**, non la posizione fisica del mezzo. La scrivania filtra un profilo dimostrativo: non applica autorizzazioni per identità; in produzione serve RLS o un controllo di accesso backend.
+Nel foglio **Strutture, sedi e titoli**, la mappa a sinistra mostra le aree delle sette province venete e il numero di sedi nel tooltip. Passare su un'area ne attiva l'evidenziazione; cliccarla imposta `ProvinciaFocus` e filtra la mappa dei pin, la distribuzione ULSS, il KPI delle sedi e la tabella. Il controllo Provincia può riportare la vista a `TUTTE`. Una riga con codice provincia `VB` è esclusa dai visual territoriali perché fuori Veneto, ma resta nel dataset sorgente. I KPI Soggetti, Unità di offerta e Titoli e il grafico Tipologie di titolo sono conteggi complessivi, perché i rispettivi dataset non hanno ancora una relazione territoriale utilizzabile dal filtro. La mappa dei pin mostra il nome della sede nel tooltip; più sedi con coordinate identiche vengono raggruppate e indicate come tali. Le ULSS sono categorie amministrative, non poligoni cartografici. I campi `tipo_base_demo` e `flag_base_demo` rappresentano una classificazione simulata e non sono usati come basi reali. La provincia dei mezzi è quella della **sede legale del titolare**, non la posizione fisica del mezzo. La scrivania filtra un profilo dimostrativo: non applica autorizzazioni per identità; in produzione serve RLS o un controllo di accesso backend.
 
 ## Aggiornare le viste compatte
 
@@ -44,14 +44,14 @@ node quicksight/snapshot-compact-schemas.mjs
 node quicksight/build-compact-definition.mjs
 ```
 
-`build-compact-definition.mjs` genera la definizione e le richieste API in `quicksight/`. I file generati e lo snapshot sono ignorati da Git perché contengono ARN dell'account. Il dataset delle sedi deve avere i ruoli geografici `COUNTY` su `provincia_denominazione`, `LATITUDE` su `latitudine` e `LONGITUDE` su `longitudine`. Per prepararli:
+`build-compact-definition.mjs` genera la definizione e le richieste API in `quicksight/`. I file generati e lo snapshot sono ignorati da Git perché contengono ARN dell'account. Il dataset delle sedi deve avere i ruoli geografici `LATITUDE` su `latitudine`, `LONGITUDE` su `longitudine` e `COUNTY` sul campo derivato `provincia_mappa`, che contiene i nomi completi delle province venete. Lo script seguente aggiunge anche `regione_mappa` e `paese_mappa` alla preparazione dati del dataset esistente:
 
 ```powershell
-node quicksight/prepare-compact-geo-role.mjs
-aws quicksight update-data-set --cli-input-json file://quicksight/compact-sites-geo.request.json --region eu-central-1 --profile "AU/AC"
+node quicksight/build-geo-dataset-update.mjs
+aws quicksight update-data-set --cli-input-json file://quicksight/geo-dataset-update.request.json --region eu-central-1 --profile "AU/AC"
 ```
 
-`update-data-set` avvia una nuova ingestione SPICE. Verificarla prima di aggiornare l'analisi o la dashboard. Le richieste generate `create-compact-analysis.request.json` e `create-compact-dashboard.request.json` servono alla prima creazione. Per una dashboard già esistente usare `update-analysis`, `update-dashboard` e poi `update-dashboard-published-version` sulla versione verificata. La dashboard resta privata nell'account; pubblicare una versione QuickSight non la espone sul web pubblico.
+`update-data-set` avvia una nuova ingestione SPICE. Verificarla prima di aggiornare l'analisi o la dashboard. Prima di eseguire lo script geografico, salvare la risposta di `describe-data-set` in `quicksight/geo-dataset-before.snapshot.json`; lo script usa tale backup come base per preservare la configurazione esistente. Le richieste generate `create-compact-analysis.request.json` e `create-compact-dashboard.request.json` servono alla prima creazione. Per una dashboard già esistente usare le richieste `update-compact-analysis.request.json` e `update-compact-dashboard.request.json`, verificare lo stato di entrambe e poi chiamare `update-dashboard-published-version` sulla versione creata. La dashboard resta privata nell'account; pubblicare una versione QuickSight non la espone sul web pubblico.
 
 ## Architettura e limiti
 
