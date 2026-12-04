@@ -15,6 +15,7 @@ coverage/
 quicksight/*.snapshot.json
 quicksight/*.generated.json
 quicksight/*.request.json
+quicksight/*.geojson
 quicksight/*-analysis-definition.json
 
 # Editor e sistema operativo

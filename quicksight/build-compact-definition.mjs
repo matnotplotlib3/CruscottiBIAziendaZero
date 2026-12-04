@@ -108,7 +108,7 @@ function treemap(visualId, title, ds, group, value, aggregate = 'COUNT') {
   return visual('TreeMapVisual', visualId, title, { TreeMapAggregatedFieldWells: { Groups: [dim(ds, group, visualId)], Sizes: [val(ds, value, visualId, aggregate)] } },
     { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' } });
 }
-function siteTooltip(visualId) {
+function siteTooltip(visualId, { province = false } = {}) {
   const ds = dataset.sites;
   const uniqueValue = (name, label) => ({ ColumnTooltipItem: {
     Column: column(ds, name), Label: label, Visibility: 'VISIBLE',
@@ -120,30 +120,20 @@ function siteTooltip(visualId) {
       uniqueValue('comune_denominazione', 'Comune'),
       { FieldTooltipItem: { FieldId: id(visualId, 'latitudine', 'dim'), Visibility: 'HIDDEN' } },
       { FieldTooltipItem: { FieldId: id(visualId, 'longitudine', 'dim'), Visibility: 'HIDDEN' } },
-      { FieldTooltipItem: { FieldId: id(visualId, 'ulss_nome', 'dim'), Label: 'ULSS', Visibility: 'VISIBLE' } },
+      { FieldTooltipItem: { FieldId: id(visualId, province ? 'provincia_mappa' : 'ulss_nome', 'dim'), Label: province ? 'Provincia' : 'ULSS', Visibility: 'VISIBLE' } },
       { FieldTooltipItem: { FieldId: id(visualId, 'sede_id', 'val'), Label: 'Sedi nel punto', Visibility: 'VISIBLE' } }
-    ]
-  } };
-}
-function provinceTooltip(visualId) {
-  return { SelectedTooltipType: 'DETAILED', TooltipVisibility: 'VISIBLE', FieldBasedTooltip: {
-    TooltipTitleType: 'NONE', AggregationVisibility: 'HIDDEN', TooltipFields: [
-      { FieldTooltipItem: { FieldId: id(visualId, 'provincia_mappa', 'dim'), Label: 'Provincia', Visibility: 'VISIBLE' } },
-      { FieldTooltipItem: { FieldId: id(visualId, 'sede_id', 'val'), Label: 'Sedi', Visibility: 'VISIBLE' } }
     ]
   } };
 }
 function provinceMap(visualId, title) {
   const ds = dataset.sites;
-  const chart = visual('FilledMapVisual', visualId, title, { FilledMapAggregatedFieldWells: {
-    Geospatial: [dim(ds, 'provincia_mappa', visualId)],
-    Values: [val(ds, 'sede_id', visualId, 'DISTINCT_COUNT')]
-  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: provinceTooltip(visualId) });
-  chart.FilledMapVisual.Subtitle = caption('Passa su una provincia e clicca per filtrare le sedi nel territorio');
-  chart.FilledMapVisual.GeocodingPreferences = ['Belluno','Padova','Rovigo','Treviso','Venezia','Vicenza','Verona'].map(county => ({
-    RequestKey: { County: county }, Preference: { GeocoderHierarchy: { Country: 'Italy', State: 'Veneto', County: county } }
-  }));
-  chart.FilledMapVisual.Actions = [{ CustomActionId: `${visualId}-province-filter`, Name: 'Esplora provincia', Trigger: 'DATA_POINT_CLICK', Status: 'ENABLED', ActionOperations: [
+  const chart = visual('GeospatialMapVisual', visualId, title, { GeospatialMapAggregatedFieldWells: {
+    Geospatial: [dim(ds, 'latitudine', visualId), dim(ds, 'longitudine', visualId)],
+    Colors: [dim(ds, 'provincia_mappa', visualId)],
+    Values: [val(ds, 'sede_id', visualId, 'COUNT')]
+  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: siteTooltip(visualId, { province: true }) });
+  chart.GeospatialMapVisual.Subtitle = caption('Sedi colorate per provincia · clicca un punto per filtrare');
+  chart.GeospatialMapVisual.Actions = [{ CustomActionId: `${visualId}-province-filter`, Name: 'Esplora provincia', Trigger: 'DATA_POINT_CLICK', Status: 'ENABLED', ActionOperations: [
     { NavigationOperation: { LocalNavigationConfiguration: { TargetSheetId: 'az-strutture' } } },
     { SetParametersOperation: { ParameterValueConfigurations: [{ DestinationParameterName: 'ProvinciaFocus', Value: { SourceField: id(visualId, 'provincia_mappa', 'dim') } }] } }
   ] }];

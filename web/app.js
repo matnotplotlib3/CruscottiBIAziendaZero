@@ -1,5 +1,6 @@
 import { formatDisplayDate } from './date.js';
 import { quicksightTheme } from './quicksight-theme.js';
+import { mountTerritoryMap } from './territory-map.js';
 
 const labels = {
   'control-tower': 'Control Tower',
@@ -30,7 +31,7 @@ const quicksightEditorial = {
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
 const colors = ['#03045e', '#0077b6', '#00b4d8', '#5e60ce', '#4361a1', '#0096c7'];
-const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
+const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0, territoryProvince: 'TUTTE', territoryMap: null };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
 
@@ -200,6 +201,44 @@ function embedGuidance(view) {
   return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri del cruscotto'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span><button class="reset-filters" id="resetFilters" type="button">Reimposta filtri</button></div>`;
 }
 
+async function setTerritoryProvince(province) {
+  const previous = state.territoryProvince;
+  state.territoryProvince = province;
+  if (!state.embedExperience || state.embedLoading) return;
+  try { await state.embedExperience.setParameters([{ Name: 'ProvinciaFocus', Values: [province] }]); }
+  catch (error) { state.territoryProvince = previous; throw error; }
+}
+
+async function syncTerritoryFromQuickSight() {
+  if (!state.embedExperience || state.view !== 'strutture') return;
+  try {
+    const parameters = await state.embedExperience.getParameters();
+    if (state.view !== 'strutture') return;
+    const province = parameters.find(item => item.Name === 'ProvinciaFocus')?.Values?.[0] || 'TUTTE';
+    state.territoryProvince = province;
+    state.territoryMap?.setProvince(province);
+  } catch { /* Il filtro del foglio resta utilizzabile anche senza sincronizzazione inversa. */ }
+}
+
+function syncTerritoryPanel() {
+  const existing = document.getElementById('territoryMap');
+  if (!quicksightOnly || state.view !== 'strutture' || state.mode !== 'quicksight') {
+    existing?.remove();
+    state.territoryMap = null;
+    return;
+  }
+  if (existing) return;
+  const panel = document.createElement('section');
+  panel.id = 'territoryMap';
+  panel.className = 'territory-section';
+  panel.setAttribute('aria-label', 'Esplorazione geografica delle sedi');
+  panel.innerHTML = '<div class="loading">Caricamento della mappa territoriale…</div>';
+  document.getElementById('quickPanel')?.before(panel);
+  mountTerritoryMap(panel, { initialProvince: state.territoryProvince, onProvinceChange: setTerritoryProvince })
+    .then(map => { if (panel.isConnected && map) { state.territoryMap = map; map.setProvince(state.territoryProvince); } })
+    .catch(error => { if (panel.isConnected) panel.innerHTML = `<div class="error-message">${escapeHtml(error.message)}</div>`; });
+}
+
 function bindResetFilters() {
   const button = document.getElementById('resetFilters');
   if (!button) return;
@@ -211,6 +250,11 @@ function bindResetFilters() {
     const message = document.getElementById('embedMessage');
     try {
       await state.embedExperience.reset();
+      if (state.view === 'strutture') {
+        await state.embedExperience.setParameters([{ Name: 'ProvinciaFocus', Values: ['TUTTE'] }]);
+        state.territoryProvince = 'TUTTE';
+        state.territoryMap?.setProvince('TUTTE');
+      }
       if (message) message.textContent = 'Filtri reimpostati.';
     } catch (error) {
       if (message) message.textContent = `Impossibile reimpostare i filtri: ${error.message || 'riprova.'}`;
@@ -282,10 +326,12 @@ async function render() {
       document.getElementById('pageHeader').outerHTML = pageHeader(state.data);
       document.querySelector('.embed-guidance').innerHTML = embedGuidance(view);
       document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+      syncTerritoryPanel();
       bindModeButtons();
       state.embedLoading = true;
       try {
         await state.embedExperience.setSelectedSheetId(state.bootstrap.quicksight.sheets[view]);
+        if (view === 'strutture') await syncTerritoryFromQuickSight();
       } catch (error) {
         const message = document.getElementById('embedMessage');
         if (message) message.textContent = `Cambio di foglio non riuscito: ${error.message || 'ricarica la pagina e riprova.'}`;
@@ -297,6 +343,7 @@ async function render() {
       return;
     }
     main.innerHTML = state.mode === 'preview' ? previewPage(state.data) : quicksightPage(state.data);
+    syncTerritoryPanel();
     document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
     bindModeButtons();
     if (state.mode === 'preview') {
@@ -329,8 +376,14 @@ async function render() {
             onMessage: event => {
               if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {
                 state.embedLoaded = true;
-                if (state.embedExperience) { state.embedLoading = false; bindResetFilters(); flushPendingView(); }
+                if (state.embedExperience) {
+                  state.embedLoading = false; bindResetFilters();
+                  if (state.view === 'strutture' && state.territoryProvince !== 'TUTTE') setTerritoryProvince(state.territoryProvince);
+                  else syncTerritoryFromQuickSight();
+                  flushPendingView();
+                }
               }
+              if (event.eventName === 'PARAMETERS_CHANGED') syncTerritoryFromQuickSight();
               const message = document.getElementById('embedMessage');
               if (message && event.eventName === 'ERROR_OCCURRED') {
                 state.embedLoading = false;
