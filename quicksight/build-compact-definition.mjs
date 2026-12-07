@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { biPalette } from '../web/quicksight-theme.js';
+import { biPalette, quicksightTheme, ulssColors } from '../web/quicksight-theme.js';
 import { analysisOwnerActions, dashboardOwnerActions } from './owner-permissions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,14 +28,22 @@ const analysisId = config.compactAnalysisId || 'az-governance-bi-compact';
 const themeArn = `arn:aws:quicksight:${snapshot.region}:${snapshot.account}:theme/az-governance-bi-theme`;
 const definition = {
   DataSetIdentifierDeclarations: snapshot.datasets.map(item => ({ Identifier: item.name, DataSetArn: item.arn })),
-  ParameterDeclarations: [{ StringParameterDeclaration: { Name: 'ProvinciaFocus', ParameterValueType: 'SINGLE_VALUED', DefaultValues: { StaticValues: ['TUTTE'] } } }],
+  ParameterDeclarations: [
+    { StringParameterDeclaration: { Name: 'ProvinciaFocus', ParameterValueType: 'SINGLE_VALUED', DefaultValues: { StaticValues: ['TUTTE'] } } },
+    { StringParameterDeclaration: { Name: 'UlssFocus', ParameterValueType: 'SINGLE_VALUED', DefaultValues: { StaticValues: ['TUTTE'] } } },
+    { DateTimeParameterDeclaration: { Name: 'AnnoRiferimento', TimeGranularity: 'YEAR', DefaultValues: { RollingDate: { Expression: 'now()' } } } }
+  ],
   CalculatedFields: [
     { DataSetIdentifier: dataset.ct, Name: 'Pratica aperta', Expression: "ifelse({stato_corrente}='Concluso' OR {stato_corrente}='Annullato',0,1)" },
     { DataSetIdentifier: dataset.ct, Name: 'Pratica a rischio', Expression: "ifelse({classe_rischio_sla}='Fuori SLA' OR {classe_rischio_sla}='Alto' OR {classe_rischio_sla}='Medio',1,0)" },
     { DataSetIdentifier: dataset.ct, Name: 'Pratica fuori SLA', Expression: "ifelse({classe_rischio_sla}='Fuori SLA',1,0)" },
     { DataSetIdentifier: dataset.ct, Name: 'Totale pratiche', Expression: '1' },
-    { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'01 · Protocollazione',{ordine_fase}=2,'02 · Verifica formale',{ordine_fase}=3,'03 · Istruttoria documentale',{ordine_fase}=4,'04 · Integrazioni',{ordine_fase}=5,'05 · Valutazione tecnica',{ordine_fase}=6,'06 · Programmazione visita',{ordine_fase}=7,'07 · Visita eseguita','08 · Parere conclusivo')" },
+    { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'01 · Protocollo',{ordine_fase}=2,'02 · Verifica formale',{ordine_fase}=3,'03 · Istruttoria',{ordine_fase}=4,'04 · Integrazioni',{ordine_fase}=5,'05 · Valutazione',{ordine_fase}=6,'06 · Pianif. visita',{ordine_fase}=7,'07 · Visita','08 · Parere')" },
     { DataSetIdentifier: dataset.events, Name: 'Data scadenza evento', Expression: "parseDate({data_scadenza},'yyyy-MM-dd')" },
+    { DataSetIdentifier: dataset.sites, Name: 'Coordinate valide', Expression: 'ifelse({sede_id}=4671 AND {longitudine}<10,0,1)' },
+    { DataSetIdentifier: dataset.sites, Name: 'ULSS breve', Expression: "ifelse({ulss_id}=1,'ULSS 1',{ulss_id}=2,'ULSS 2',{ulss_id}=3,'ULSS 3',{ulss_id}=4,'ULSS 4',{ulss_id}=5,'ULSS 5',{ulss_id}=6,'ULSS 6',{ulss_id}=7,'ULSS 7',{ulss_id}=8,'ULSS 8',{ulss_id}=9,'ULSS 9','Non assegnata')" },
+    { DataSetIdentifier: dataset.sites, Name: 'ULSS visibile', Expression: "ifelse(${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)" },
+    { DataSetIdentifier: dataset.sites, Name: 'Intensità ULSS', Expression: "ifelse(${UlssFocus}='TUTTE',1,ifelse({ulss_nome}=${UlssFocus},100000,1))" },
     { DataSetIdentifier: dataset.requests, Name: 'Richiesta con integrazione', Expression: "ifelse({flag_integrazione_aperta}='true',{richiesta_id},NULL)" },
     { DataSetIdentifier: dataset.vehicles, Name: 'Mezzo attivo', Expression: "ifelse({mezzo_stato_descrizione}='Attivo',1,0)" },
     { DataSetIdentifier: dataset.sites, Name: 'Provincia visibile', Expression: "ifelse(${ProvinciaFocus}='TUTTE' OR {provincia_mappa}=${ProvinciaFocus},1,0)" }
@@ -51,7 +59,7 @@ function type(ds, name) { return byName.get(ds).columns.find(item => item.name =
 function id(visualId, name, suffix) { return `${visualId}-${name}-${suffix}`.replace(/[^a-zA-Z0-9_-]/g, '-'); }
 function dim(ds, name, visualId, granularity = 'DAY', calculated = false) {
   const field = { FieldId: id(visualId, name, 'dim'), Column: calculated ? { DataSetIdentifier: ds, ColumnName: name } : column(ds, name) };
-  const kind = calculated && name === 'Data scadenza evento' ? 'DATETIME' : type(ds, name);
+  const kind = calculated ? (name === 'Data scadenza evento' ? 'DATETIME' : 'STRING') : type(ds, name);
   if (kind === 'DATETIME') return { DateDimensionField: { ...field, DateGranularity: granularity, FormatConfiguration: { DateTimeFormat: granularity === 'MONTH' ? 'MMM YYYY' : 'DD/MM/YYYY' } } };
   if (kind === 'STRING' || calculated) return { CategoricalDimensionField: field };
   return { NumericalDimensionField: field };
@@ -62,36 +70,61 @@ function val(ds, name, visualId, aggregate = 'COUNT', calculated = false) {
   if (kind === 'STRING') return { CategoricalMeasureField: { ...field, AggregationFunction: aggregate } };
   return { NumericalMeasureField: { ...field, AggregationFunction: { SimpleNumericalAggregation: aggregate } } };
 }
+const axisNames = {
+  procedimento_id: 'Procedimenti', richiesta_id: 'Richieste', visita_id: 'Visite',
+  sede_id: 'Sedi', mezzo_id: 'Mezzi', titolo_id: 'Provvedimenti',
+  scadenza_id: 'Attività', giorni_netti: 'Giorni di lavorazione',
+  km: 'Chilometri', durata_ore: 'Ore', data_avvio: 'Mese di avvio',
+  data_presentazione: 'Mese di presentazione', data_pianificata: 'Mese della visita',
+  fase_corrente: 'Fase corrente', stato_corrente: 'Stato pratica',
+  mezzo_tipologia_descrizione: 'Tipologia di mezzo', mezzo_stato_descrizione: 'Stato mezzo',
+  tipo_visita: 'Tipologia di visita', parere_ente: 'Ente del parere',
+  competenza_prevalente: 'Competenza', ulss_nome: 'ULSS',
+  'Data scadenza evento': 'Settimana di scadenza'
+};
+function axisLabel(ds, field, visualId, suffix = 'dim', calculated = false) {
+  const label = axisNames[field] || field.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+  return { Visibility: 'VISIBLE', AxisLabelOptions: [{ ApplyTo: { Column: calculated ? { DataSetIdentifier: ds, ColumnName: field } : column(ds, field), FieldId: id(visualId, field, suffix) }, CustomLabel: label }] };
+}
 function caption(text) { return { Visibility: 'VISIBLE', FormatText: { PlainText: text } }; }
 function visual(kind, visualId, title, wells, extra = {}) {
   return { [kind]: { VisualId: visualId, Title: caption(title), ChartConfiguration: { FieldWells: wells, ...extra } } };
 }
 function kpi(visualId, title, ds, field, aggregate, subtitle, trendDate) {
+  const trend = trendDate ? (typeof trendDate === 'string' ? { name: trendDate } : trendDate) : null;
   const chart = {
-    FieldWells: { Values: [val(ds, field, visualId, aggregate, ['Pratica aperta','Pratica a rischio','Pratica fuori SLA','Mezzo attivo','Richiesta con integrazione'].includes(field))], ...(trendDate ? { TrendGroups: [dim(ds, trendDate, visualId, 'MONTH')] } : {}) },
-    KPIOptions: { PrimaryValueFontConfiguration: { FontSize: { Absolute: '30px' } }, ...(trendDate ? { PrimaryValueDisplayType: 'ACTUAL', SecondaryValue: { Visibility: 'HIDDEN' }, TrendArrows: { Visibility: 'HIDDEN' }, VisualLayoutOptions: { StandardLayout: { Type: 'VERTICAL' } }, Sparkline: { Type: 'AREA', Color: biPalette.turquoiseSurf, Visibility: 'VISIBLE', TooltipVisibility: 'VISIBLE' } } : {}) }
+    FieldWells: { Values: [val(ds, field, visualId, aggregate, ['Pratica aperta','Pratica a rischio','Pratica fuori SLA','Mezzo attivo','Richiesta con integrazione'].includes(field))], ...(trend ? { TrendGroups: [dim(ds, trend.name, visualId, 'MONTH', Boolean(trend.calculated))] } : {}) },
+    KPIOptions: { PrimaryValueFontConfiguration: { FontSize: { Absolute: '30px' } }, ...(trend ? { PrimaryValueDisplayType: 'ACTUAL', Comparison: { ComparisonMethod: 'PERCENT_DIFFERENCE' }, SecondaryValue: { Visibility: 'VISIBLE' }, TrendArrows: { Visibility: 'VISIBLE' }, VisualLayoutOptions: { StandardLayout: { Type: 'VERTICAL' } }, Sparkline: { Type: 'LINE', Color: biPalette.turquoiseSurf, Visibility: 'VISIBLE', TooltipVisibility: 'VISIBLE' } } : {}) }
   };
   return { KPIVisual: { VisualId: visualId, Title: caption(title), Subtitle: caption(subtitle), ChartConfiguration: chart } };
 }
 function bar(visualId, title, ds, category, value, aggregate = 'COUNT', orientation = 'HORIZONTAL') {
   return visual('BarChartVisual', visualId, title, { BarChartAggregatedFieldWells: { Category: [dim(ds, category, visualId)], Values: [val(ds, value, visualId, aggregate)] } },
-    { Orientation: orientation, BarsArrangement: 'CLUSTERED', DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, VisualPalette: { ChartColor: biPalette.brightTealBlue } });
+    { Orientation: orientation, BarsArrangement: 'CLUSTERED', DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, VisualPalette: { ChartColor: biPalette.brightTealBlue }, CategoryLabelOptions: axisLabel(ds, category, visualId), ValueLabelOptions: axisLabel(ds, value, visualId, 'val'), Legend: { Visibility: 'HIDDEN' } });
+}
+function stackedBar(visualId, title, ds, category, color, value) {
+  return visual('BarChartVisual', visualId, title, { BarChartAggregatedFieldWells: { Category: [dim(ds, category, visualId)], Colors: [dim(ds, color, visualId)], Values: [val(ds, value, visualId, 'DISTINCT_COUNT')] } },
+    { Orientation: 'HORIZONTAL', BarsArrangement: 'STACKED', DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, CategoryLabelOptions: axisLabel(ds, category, visualId), ColorLabelOptions: axisLabel(ds, color, visualId), ValueLabelOptions: axisLabel(ds, value, visualId, 'val'), Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '70px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } }, VisualPalette: { ColorMap: [
+      { Element: { FieldId: id(visualId, color, 'dim'), FieldValue: 'Attivo' }, Color: biPalette.turquoiseSurf },
+      { Element: { FieldId: id(visualId, color, 'dim'), FieldValue: 'Cessato' }, Color: biPalette.coral }
+    ] } });
 }
 function pie(visualId, title, ds, category, value, aggregate = 'COUNT') {
   return visual('PieChartVisual', visualId, title, { PieChartAggregatedFieldWells: { Category: [dim(ds, category, visualId)], Values: [val(ds, value, visualId, aggregate)] } },
-    { DonutOptions: { ArcOptions: { ArcThickness: 'MEDIUM' } }, DataLabels: { Visibility: 'VISIBLE', LabelContent: 'PERCENT', Overlap: 'DISABLE_OVERLAP' } });
+    { DonutOptions: { ArcOptions: { ArcThickness: 'MEDIUM' } }, DataLabels: { Visibility: 'VISIBLE', LabelContent: 'PERCENT', Overlap: 'DISABLE_OVERLAP' }, CategoryLabelOptions: axisLabel(ds, category, visualId), ValueLabelOptions: axisLabel(ds, value, visualId, 'val'), Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '110px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } } });
 }
 function line(visualId, title, ds, date, value, aggregate = 'COUNT') {
   return visual('LineChartVisual', visualId, title, { LineChartAggregatedFieldWells: { Category: [dim(ds, date, visualId, 'MONTH')], Values: [val(ds, value, visualId, aggregate)] } },
-    { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, VisualPalette: { ChartColor: biPalette.brightTealBlue } });
+    { DataLabels: { Visibility: 'HIDDEN' }, VisualPalette: { ChartColor: biPalette.brightTealBlue }, XAxisLabelOptions: axisLabel(ds, date, visualId), PrimaryYAxisLabelOptions: axisLabel(ds, value, visualId, 'val'), Legend: { Visibility: 'HIDDEN' },
+      ReferenceLines: [{ Status: 'ENABLED', DataConfiguration: { AxisBinding: 'PRIMARY_YAXIS', DynamicConfiguration: { Column: column(ds, value), MeasureAggregationFunction: type(ds, value) === 'STRING' ? { CategoricalAggregationFunction: aggregate } : { NumericalAggregationFunction: { SimpleNumericalAggregation: aggregate } }, Calculation: { SimpleNumericalAggregation: 'AVERAGE' } } }, StyleConfiguration: { Color: biPalette.coral, Pattern: 'DASHED' }, LabelConfiguration: { CustomLabelConfiguration: { CustomLabel: 'Media del periodo' }, HorizontalPosition: 'RIGHT', VerticalPosition: 'ABOVE' } }] });
 }
 function heatmap(visualId, title, ds, row, period, value, aggregate = 'COUNT', granularity = 'MONTH', calculatedDate = false) {
   return visual('HeatMapVisual', visualId, title, { HeatMapAggregatedFieldWells: { Rows: [dim(ds, row, visualId)], Columns: [dim(ds, period, visualId, granularity, calculatedDate)], Values: [val(ds, value, visualId, aggregate)] } },
-    { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, ColorScale: { ColorFillType: 'GRADIENT', Colors: [{ Color: biPalette.lightCyan }, { Color: biPalette.frostedBlue }, { Color: biPalette.deepTwilight }] } });
+    { DataLabels: { Visibility: 'HIDDEN' }, RowLabelOptions: axisLabel(ds, row, visualId), ColumnLabelOptions: axisLabel(ds, period, visualId, 'dim', calculatedDate), Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '46px' }, ColorScale: { ColorFillType: 'GRADIENT', Colors: [{ Color: biPalette.lightCyan }, { Color: biPalette.frostedBlue }, { Color: biPalette.brightTealBlue }] } });
 }
 function box(visualId, title, ds, group, value) {
   return visual('BoxPlotVisual', visualId, title, { BoxPlotAggregatedFieldWells: { GroupBy: [dim(ds, group, visualId)], Values: [{ NumericalMeasureField: { FieldId: id(visualId, value, 'val'), Column: column(ds, value) } }] } },
-    { BoxPlotOptions: { OutlierVisibility: 'VISIBLE', StyleOptions: { FillStyle: 'SOLID' } }, VisualPalette: { ChartColor: biPalette.deepTwilight } });
+    { BoxPlotOptions: { OutlierVisibility: 'VISIBLE', StyleOptions: { FillStyle: 'SOLID' } }, CategoryLabelOptions: axisLabel(ds, group, visualId), PrimaryYAxisLabelOptions: axisLabel(ds, value, visualId, 'val'), Legend: { Visibility: 'HIDDEN' }, VisualPalette: { ChartColor: biPalette.brightTealBlue } });
 }
 function sankey(visualId, title, ds, source, destination, weight, aggregate = 'COUNT') {
   return visual('SankeyDiagramVisual', visualId, title, { SankeyDiagramAggregatedFieldWells: { Source: [dim(ds, source, visualId)], Destination: [dim(ds, destination, visualId)], Weight: [val(ds, weight, visualId, aggregate)] } },
@@ -99,15 +132,19 @@ function sankey(visualId, title, ds, source, destination, weight, aggregate = 'C
 }
 function radar(visualId, title, ds, category, color, value) {
   return visual('RadarChartVisual', visualId, title, { RadarChartAggregatedFieldWells: { Category: [dim(ds, category, visualId)], Color: [dim(ds, color, visualId)], Values: [val(ds, value, visualId, 'AVERAGE')] } },
-    { Shape: 'POLYGON', AxesRangeScale: 'SHARED', AlternateBandColorsVisibility: 'HIDDEN', CategoryAxis: { TickLabelOptions: { LabelOptions: { Visibility: 'HIDDEN' } } }, BaseSeriesSettings: { AreaStyleSettings: { Visibility: 'VISIBLE' } }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE' } });
+    { Shape: 'POLYGON', AxesRangeScale: 'SHARED', AlternateBandColorsVisibility: 'HIDDEN', CategoryAxis: { TickLabelOptions: { LabelOptions: { Visibility: 'VISIBLE' } } }, BaseSeriesSettings: { AreaStyleSettings: { Visibility: 'VISIBLE' } }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '110px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } } });
 }
 function funnel(visualId, title, ds, category, value) {
   return visual('FunnelChartVisual', visualId, title, { FunnelChartAggregatedFieldWells: { Category: [dim(ds, category, visualId, 'DAY', true)], Values: [val(ds, value, visualId, 'DISTINCT_COUNT')] } },
-    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'OUTSIDE' } });
+    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'RIGHT', LabelFontConfiguration: { FontSize: { Absolute: '11px' } } } });
 }
-function treemap(visualId, title, ds, group, value, aggregate = 'COUNT') {
-  return visual('TreeMapVisual', visualId, title, { TreeMapAggregatedFieldWells: { Groups: [dim(ds, group, visualId)], Sizes: [val(ds, value, visualId, aggregate)] } },
-    { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' } });
+function treemap(visualId, title, ds, group, value, aggregate = 'COUNT', focusColor = false) {
+  const colorField = focusColor ? 'Intensità ULSS' : value;
+  const colorVisualId = `${visualId}-color`;
+  const item = visual('TreeMapVisual', visualId, title, { TreeMapAggregatedFieldWells: { Groups: [dim(ds, group, visualId)], Sizes: [val(ds, value, visualId, aggregate)], Colors: [val(ds, colorField, colorVisualId, focusColor ? 'SUM' : aggregate, focusColor)] } },
+    { DataLabels: { Visibility: 'VISIBLE', Overlap: 'DISABLE_OVERLAP' }, ColorScale: { ColorFillType: 'GRADIENT', Colors: [{ Color: biPalette.lightCyan }, { Color: biPalette.turquoiseSurf }, { Color: biPalette.brightTealBlue }] }, GroupLabelOptions: axisLabel(ds, group, visualId), SizeLabelOptions: axisLabel(ds, value, visualId, 'val'), ColorLabelOptions: axisLabel(ds, colorField, colorVisualId, 'val', focusColor), Legend: { Position: 'BOTTOM', Visibility: focusColor ? 'HIDDEN' : 'VISIBLE', Height: '54px' } });
+  if (focusColor) item.TreeMapVisual.Subtitle = caption('Dimensione e colore = numero di sedi · la ULSS selezionata risalta');
+  return item;
 }
 function siteTooltip(visualId, { province = false } = {}) {
   const ds = dataset.sites;
@@ -121,7 +158,7 @@ function siteTooltip(visualId, { province = false } = {}) {
       uniqueValue('comune_denominazione', 'Comune'),
       { FieldTooltipItem: { FieldId: id(visualId, 'latitudine', 'dim'), Visibility: 'HIDDEN' } },
       { FieldTooltipItem: { FieldId: id(visualId, 'longitudine', 'dim'), Visibility: 'HIDDEN' } },
-      { FieldTooltipItem: { FieldId: id(visualId, province ? 'provincia_mappa' : 'ulss_nome', 'dim'), Label: province ? 'Provincia' : 'ULSS', Visibility: 'VISIBLE' } },
+      ...(province ? [{ FieldTooltipItem: { FieldId: id(visualId, 'provincia_mappa', 'dim'), Label: 'Provincia', Visibility: 'VISIBLE' } }] : [uniqueValue('ulss_nome', 'ULSS')]),
       { FieldTooltipItem: { FieldId: id(visualId, 'sede_id', 'val'), Label: 'Sedi nel punto', Visibility: 'VISIBLE' } }
     ]
   } };
@@ -132,7 +169,7 @@ function provinceMap(visualId, title) {
     Geospatial: [dim(ds, 'latitudine', visualId), dim(ds, 'longitudine', visualId)],
     Colors: [dim(ds, 'provincia_mappa', visualId)],
     Values: [val(ds, 'sede_id', visualId, 'COUNT')]
-  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: siteTooltip(visualId, { province: true }) });
+  } }, { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '72px' }, Tooltip: siteTooltip(visualId, { province: true }) });
   chart.GeospatialMapVisual.Subtitle = caption('Sedi colorate per provincia · clicca un punto per filtrare');
   chart.GeospatialMapVisual.Actions = [{ CustomActionId: `${visualId}-province-filter`, Name: 'Esplora provincia', Trigger: 'DATA_POINT_CLICK', Status: 'ENABLED', ActionOperations: [
     { NavigationOperation: { LocalNavigationConfiguration: { TargetSheetId: 'az-strutture' } } },
@@ -141,8 +178,8 @@ function provinceMap(visualId, title) {
   return chart;
 }
 function pinMap(visualId, title) {
-  return visual('GeospatialMapVisual', visualId, title, { GeospatialMapAggregatedFieldWells: { Geospatial: [dim(dataset.sites, 'latitudine', visualId), dim(dataset.sites, 'longitudine', visualId)], Colors: [dim(dataset.sites, 'ulss_nome', visualId)], Values: [val(dataset.sites, 'sede_id', visualId, 'COUNT')] } },
-    { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Tooltip: siteTooltip(visualId) });
+  return visual('GeospatialMapVisual', visualId, title, { GeospatialMapAggregatedFieldWells: { Geospatial: [dim(dataset.sites, 'latitudine', visualId), dim(dataset.sites, 'longitudine', visualId)], Colors: [dim(dataset.sites, 'ULSS breve', visualId, 'DAY', true)], Values: [val(dataset.sites, 'sede_id', visualId, 'COUNT')] } },
+    { MapStyleOptions: { BaseMapStyle: 'LIGHT_GRAY' }, PointStyleOptions: { SelectedPointStyle: 'POINT' }, WindowOptions: { MapZoomMode: 'AUTO' }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '116px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } }, VisualPalette: { ColorMap: ulssColors.map((color, index) => ({ Element: { FieldId: id(visualId, 'ULSS breve', 'dim'), FieldValue: `ULSS ${index + 1}` }, Color: color })).concat([{ Element: { FieldId: id(visualId, 'ULSS breve', 'dim'), FieldValue: 'Non assegnata' }, Color: '#78898D' }]) }, Tooltip: siteTooltip(visualId) });
 }
 const labels = {
   numero_procedimento: 'Pratica', tipologia_procedimento: 'Tipo procedimento', denominazione_soggetto: 'Soggetto', stato_corrente: 'Stato', fase_corrente: 'Fase', data_scadenza_sla: 'Scadenza SLA', giorni_netti: 'Giorni netti',
@@ -177,9 +214,9 @@ function categoryFilter(filterId, ds, field, values, sheetId, targetIds, operato
 }
 function layoutControls(target) {
   const elements = [
-    ...(target.ParameterControls || []).map(item => ({ ElementId: item.Dropdown.ParameterControlId, ElementType: 'PARAMETER_CONTROL' })),
-    ...(target.FilterControls || []).map(item => ({ ElementId: item.Dropdown.FilterControlId, ElementType: 'FILTER_CONTROL' }))
-  ].map((item, index) => ({ ...item, ColumnIndex: index * 6, ColumnSpan: 6, RowIndex: 0, RowSpan: 1 }));
+    ...(target.ParameterControls || []).map(item => ({ ElementId: Object.values(item)[0].ParameterControlId, ElementType: 'PARAMETER_CONTROL' })),
+    ...(target.FilterControls || []).map(item => ({ ElementId: Object.values(item)[0].FilterControlId, ElementType: 'FILTER_CONTROL' }))
+  ].map((item, index) => ({ ...item, ColumnIndex: (index % 2) * 6, ColumnSpan: 6, RowIndex: Math.floor(index / 2), RowSpan: 1 }));
   target.SheetControlLayouts = [{ Configuration: { GridLayout: { Elements: elements, CanvasSizeOptions: { ScreenCanvasSizeOptions: { ResizeOption: 'RESPONSIVE' } } } } }];
 }
 function control(sheetId, controlId, ds, field, title, { type = 'MULTI_SELECT', defaultValues = [], targetIds = null } = {}) {
@@ -190,9 +227,19 @@ function control(sheetId, controlId, ds, field, title, { type = 'MULTI_SELECT', 
   target.FilterControls.push({ Dropdown: { FilterControlId: `${controlId}-control`, SourceFilterId: filterId, Title: title, Type: type } });
   layoutControls(target);
 }
+function yearControl(sheetId, title, sources) {
+  const target = definition.Sheets.find(item => item.SheetId === sheetId);
+  target.ParameterControls ||= [];
+  target.ParameterControls.unshift({ DateTimePicker: { ParameterControlId: `${sheetId}-year-control`, SourceParameterName: 'AnnoRiferimento', Title: title, DisplayOptions: { DateTimeFormat: 'YYYY' } } });
+  for (const [ds, field, targetIds, calculated = false] of sources) {
+    const filterId = `${sheetId}-${ds.replace(/[^a-zA-Z0-9]/g, '-').slice(0, 45)}-year`;
+    definition.FilterGroups.push({ FilterGroupId: filterId, CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ RelativeDatesFilter: { FilterId: `${filterId}-filter`, Column: calculated ? { DataSetIdentifier: ds, ColumnName: field } : column(ds, field), AnchorDateConfiguration: { ParameterName: 'AnnoRiferimento' }, RelativeDateType: 'THIS', TimeGranularity: 'YEAR', NullOption: 'NON_NULLS_ONLY' } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: sheetId, Scope: targetIds ? 'SELECTED_VISUALS' : 'ALL_VISUALS', ...(targetIds ? { VisualIds: targetIds } : {}) }] } } });
+  }
+  layoutControls(target);
+}
 
 sheet('az-control-tower', '01 · Direzionale', 'Control Tower', 'Procedimenti, tempi e rischio SLA', [
-  kpi('ct-total','Procedimenti',dataset.ct,'procedimento_id','DISTINCT_COUNT','Pratiche registrate'),
+  kpi('ct-total','Nuovi procedimenti',dataset.ct,'procedimento_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente','data_avvio'),
   kpi('ct-open','Aperti',dataset.ct,'Pratica aperta','SUM','Non conclusi o annullati'),
   kpi('ct-risk','A rischio SLA',dataset.ct,'Pratica a rischio','SUM','Medio, alto o fuori SLA'),
   kpi('ct-days','Tempo medio netto',dataset.ct,'giorni_netti','AVERAGE','Giorni, sospensioni escluse')
@@ -200,7 +247,7 @@ sheet('az-control-tower', '01 · Direzionale', 'Control Tower', 'Procedimenti, t
   funnel('ct-funnel','Fasi raggiunte dalle pratiche',dataset.events,'Fase ordinata','procedimento_id'),
   heatmap('ct-sla-matrix','Scadenze SLA per tipo e mese',dataset.ct,'tipologia_procedimento','data_scadenza_sla','procedimento_id','DISTINCT_COUNT'),
   line('ct-trend','Avvio delle pratiche nel tempo',dataset.ct,'data_avvio','procedimento_id','DISTINCT_COUNT')
-], [[0,18,7,18],[18,18,7,18],[0,36,25,11]], table('ct-detail','Registro dei procedimenti',dataset.ct,['numero_procedimento','denominazione_soggetto','tipologia_procedimento','stato_corrente','fase_corrente','data_scadenza_sla']));
+], [[0,21,7,18],[21,15,7,18],[0,36,25,11]], table('ct-detail','Registro dei procedimenti',dataset.ct,['numero_procedimento','denominazione_soggetto','tipologia_procedimento','stato_corrente','fase_corrente','data_scadenza_sla']));
 categoryFilter('ct-phase-only',dataset.events,'tipo_evento',['Fase'],'az-control-tower',['ct-funnel']);
 control('az-control-tower','ct-type',dataset.ct,'tipologia_procedimento','Tipo procedimento');
 control('az-control-tower','ct-status',dataset.ct,'stato_corrente','Stato pratica');
@@ -209,38 +256,41 @@ sheet('az-strutture','02 · Territorio','Strutture, sedi e titoli','Soggetti, Ud
   kpi('st-subjects','Soggetti',dataset.subjects,'soggetto_id','DISTINCT_COUNT','Anagrafiche giuridiche'),
   kpi('st-sites','Sedi',dataset.sites,'sede_id','DISTINCT_COUNT','Sedi operative localizzate'),
   kpi('st-udo','Unità di offerta',dataset.udo,'udo_id','DISTINCT_COUNT','Conteggio distinto tra sedi'),
-  kpi('st-titles','Titoli',dataset.titles,'titolo_id','DISTINCT_COUNT','Atti e titoli collegati')
+  kpi('st-titles','Titoli emessi',dataset.titles,'titolo_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente','atto_data')
 ], [
   provinceMap('st-province','Sedi per provincia'),
   pinMap('st-pins','Sedi geolocalizzate · colore per ULSS'),
   pie('st-title-types','Tipologie di titolo',dataset.titles,'titolo_tipo_descrizione','titolo_id','DISTINCT_COUNT'),
-  treemap('st-ulss','Distribuzione delle sedi per ULSS',dataset.sites,'ulss_nome','sede_id','DISTINCT_COUNT')
-], [[0,18,7,20],[18,18,7,20],[0,14,27,13],[14,22,27,13]], table('st-detail','Elenco sedi nel territorio',dataset.sites,['sede_id','denominazione','provincia_sigla','comune_denominazione','ulss_nome','sede_stato_descrizione']));
+  treemap('st-ulss','Distribuzione delle sedi per ULSS',dataset.sites,'ulss_nome','sede_id','DISTINCT_COUNT',true)
+], [[0,18,7,20],[18,18,7,20],[0,18,27,16],[18,18,27,16]], table('st-detail','Elenco sedi nel territorio',dataset.sites,['sede_id','denominazione','provincia_sigla','comune_denominazione','ulss_nome','sede_stato_descrizione']));
 const siteVisuals = ['st-sites', 'st-province', 'st-pins', 'st-ulss', 'st-detail'];
 categoryFilter('st-veneto-only', dataset.sites, 'provincia_sigla', ['BL', 'PD', 'RO', 'TV', 'VE', 'VI', 'VR'], 'az-strutture', siteVisuals);
+definition.FilterGroups.push({ FilterGroupId: 'st-valid-map-coordinates', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-valid-map-coordinates-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'Coordinate valide' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: ['st-province','st-pins'] }] } } });
 definition.FilterGroups.push({ FilterGroupId: 'st-province-focus', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-province-focus-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'Provincia visibile' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: siteVisuals }] } } });
 const sitesSheet = definition.Sheets.find(item => item.SheetId === 'az-strutture');
 sitesSheet.CustomActionDefaults = { highlightOperation: { Trigger: 'DATA_POINT_HOVER' } };
 sitesSheet.ParameterControls = [{ Dropdown: { ParameterControlId: 'st-province-parameter-control', SourceParameterName: 'ProvinciaFocus', Title: 'Provincia', Type: 'SINGLE_SELECT', SelectableValues: { Values: ['TUTTE', 'Belluno', 'Padova', 'Rovigo', 'Treviso', 'Venezia', 'Vicenza', 'Verona'] } } }];
 layoutControls(sitesSheet);
-control('az-strutture','st-ulss-filter',dataset.sites,'ulss_nome','ULSS',{ targetIds: siteVisuals });
+sitesSheet.ParameterControls.push({ Dropdown: { ParameterControlId: 'st-ulss-parameter-control', SourceParameterName: 'UlssFocus', Title: 'ULSS da evidenziare', Type: 'SINGLE_SELECT', SelectableValues: { Values: ['TUTTE','Az ULSS 1 Dolomiti','Az ULSS 2 Marca trevigiana','Az ULSS 3 Serenissima','Az ULSS 4 Veneto Orientale','Az ULSS 5 Polesana','Az ULSS 6 Euganea','Az ULSS 7 Pedemontana','Az ULSS 8 Berica','Az ULSS 9 Scaligera'] } } });
+definition.FilterGroups.push({ FilterGroupId: 'st-ulss-focus', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-ulss-focus-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'ULSS visibile' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: siteVisuals.filter(item => item !== 'st-ulss') }] } } });
+layoutControls(sitesSheet);
 
 sheet('az-mezzi','03 · Mezzi','Parco mezzi e provvedimenti','Tipologie, anzianità e titoli collegati',[
   kpi('mz-total','Mezzi',dataset.vehicles,'mezzo_id','DISTINCT_COUNT','Anagrafica dei mezzi'),
   kpi('mz-active','Attivi',dataset.vehicles,'Mezzo attivo','SUM','In esercizio nel campione'),
-  kpi('mz-km','Chilometri medi',dataset.vehicles,'km','AVERAGE','Ultima lettura disponibile'),
-  kpi('mz-titles','Provvedimenti',dataset.vehicleTitles,'titolo_id','DISTINCT_COUNT','Atti collegati ai mezzi')
+  kpi('mz-km','Km medi rilevati',dataset.vehicles,'km','AVERAGE','Ultimo mese con letture · confronto col precedente','data_km'),
+  kpi('mz-titles','Provvedimenti',dataset.vehicleTitles,'titolo_id','DISTINCT_COUNT','Atti storici collegati ai mezzi')
 ], [
   pie('mz-types','Composizione del parco mezzi',dataset.vehicles,'mezzo_tipologia_descrizione','mezzo_id','DISTINCT_COUNT'),
   box('mz-mileage','Distribuzione chilometrica per tipologia',dataset.vehicles,'mezzo_tipologia_descrizione','km'),
-  heatmap('mz-territory','Mezzi per provincia legale e stato',dataset.vehicles,'provincia_sede_legale','mezzo_stato_descrizione','mezzo_id','DISTINCT_COUNT'),
-  bar('mz-brand','Mezzi per marca',dataset.vehicles,'marca','mezzo_id','DISTINCT_COUNT')
-], [[0,13,7,17],[13,23,7,17],[0,18,24,16],[18,18,24,16]], table('mz-detail','Anagrafica mezzi',dataset.vehicles,['targa','mezzo_tipologia_descrizione','marca_modello','mezzo_stato_descrizione','km','ultima_revisione']));
+  stackedBar('mz-territory','Stato del parco per tipologia',dataset.vehicles,'mezzo_tipologia_descrizione','mezzo_stato_descrizione','mezzo_id'),
+  bar('mz-brand','Mezzi con lettura km per marca',dataset.vehicles,'marca','mezzo_id','DISTINCT_COUNT')
+], [[0,13,7,17],[13,23,7,17],[0,18,24,16],[18,18,24,16]], table('mz-detail','Mezzi con lettura km nel periodo',dataset.vehicles,['targa','mezzo_tipologia_descrizione','marca_modello','mezzo_stato_descrizione','km','ultima_revisione']));
 control('az-mezzi','mz-type-filter',dataset.vehicles,'mezzo_tipologia_descrizione','Tipologia mezzo');
 control('az-mezzi','mz-status-filter',dataset.vehicles,'mezzo_stato_descrizione','Stato mezzo');
 
 sheet('az-autorizzazione','04 · Autorizzazione','Autorizzazione all’esercizio','Tempi e avanzamento delle istruttorie',[
-  kpi('au-total','Procedimenti',dataset.ct,'procedimento_id','DISTINCT_COUNT','Autorizzazione esercizio'),
+  kpi('au-total','Nuove autorizzazioni',dataset.ct,'procedimento_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente','data_avvio'),
   kpi('au-open','Aperti',dataset.ct,'Pratica aperta','SUM','Istruttorie in carico'),
   kpi('au-days','Tempo medio netto',dataset.ct,'giorni_netti','AVERAGE','Giorni di lavorazione'),
   kpi('au-overdue','Fuori SLA',dataset.ct,'Pratica fuori SLA','SUM','Scadenza superata')
@@ -254,7 +304,7 @@ control('az-autorizzazione','au-office',dataset.ct,'ufficio','Ufficio');
 control('az-autorizzazione','au-phase',dataset.ct,'fase_corrente','Fase');
 
 sheet('az-accreditamento','05 · Accreditamento','Accreditamento e pareri','Domande, integrazioni e pareri da seguire',[
-  kpi('ac-requests','Richieste',dataset.requests,'richiesta_id','DISTINCT_COUNT','Domande distinte'),
+  kpi('ac-requests','Nuove richieste',dataset.requests,'richiesta_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente','data_presentazione'),
   kpi('ac-renewals','Rinnovi',dataset.requests,'richiesta_id','DISTINCT_COUNT','Richieste di rinnovo'),
   kpi('ac-late','Pareri in ritardo',dataset.requests,'parere_id','DISTINCT_COUNT','Oltre il termine'),
   kpi('ac-integrations','Integrazioni aperte',dataset.requests,'Richiesta con integrazione','DISTINCT_COUNT','Richieste con integrazione')
@@ -269,7 +319,7 @@ control('az-accreditamento','ac-request-type',dataset.requests,'tipo_richiesta',
 control('az-accreditamento','ac-status',dataset.requests,'stato_richiesta','Stato richiesta');
 
 sheet('az-visite','06 · Visite','Visite e valutazioni','Capacità dei valutatori e rilievi',[
-  kpi('vi-total','Visite',dataset.visits,'visita_id','DISTINCT_COUNT','Pianificate e svolte'),
+  kpi('vi-total','Visite pianificate',dataset.visits,'visita_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente','data_pianificata'),
   kpi('vi-evaluators','Valutatori',dataset.evaluators,'valutatore_id','DISTINCT_COUNT','Nel piano capacità'),
   kpi('vi-nc','Non conformità',dataset.nc,'nc_id','DISTINCT_COUNT','Rilievi distinti'),
   kpi('vi-prescriptions','Prescrizioni',dataset.nc,'prescrizione_id','DISTINCT_COUNT','Azioni correttive')
@@ -278,12 +328,12 @@ sheet('az-visite','06 · Visite','Visite e valutazioni','Capacità dei valutator
   radar('vi-capacity','Saturazione per competenza e area',dataset.evaluators,'competenza_prevalente','area_territoriale','saturazione_percentuale'),
   pie('vi-gravity','Gravità delle non conformità',dataset.nc,'gravita','nc_id','DISTINCT_COUNT'),
   box('vi-duration','Durata visite per tipologia',dataset.visits,'tipo_visita','durata_ore')
-], [[0,18,7,17],[18,18,7,17],[0,13,24,14],[13,23,24,14]], table('vi-detail','Visite e assegnazioni',dataset.visits,['visita_id','tipo_visita','stato_visita','data_pianificata','assegnazione_id','valutatore_id','esito_visita','durata_ore']));
+], [[0,18,7,17],[18,18,7,17],[0,18,24,16],[18,18,24,16]], table('vi-detail','Visite e assegnazioni',dataset.visits,['visita_id','tipo_visita','stato_visita','data_pianificata','assegnazione_id','valutatore_id','esito_visita','durata_ore']));
 control('az-visite','vi-type',dataset.visits,'tipo_visita','Tipo visita');
 control('az-visite','vi-status',dataset.visits,'stato_visita','Stato visita');
 
 sheet('az-scrivania','07 · La mia scrivania','La mia scrivania','Scadenze e carico del profilo dimostrativo',[
-  kpi('wk-all','Attività',dataset.events,'scadenza_id','DISTINCT_COUNT','Scadenze assegnate'),
+  kpi('wk-all','Attività in scadenza',dataset.events,'scadenza_id','DISTINCT_COUNT','Ultimo mese · confronto col precedente',{ name: 'Data scadenza evento', calculated: true }),
   kpi('wk-overdue','Scadute',dataset.events,'scadenza_id','DISTINCT_COUNT','Azioni oltre il termine'),
   kpi('wk-urgent','Urgenti',dataset.events,'scadenza_id','DISTINCT_COUNT','Priorità urgente'),
   kpi('wk-done','Completate',dataset.events,'scadenza_id','DISTINCT_COUNT','Azioni chiuse')
@@ -299,6 +349,22 @@ categoryFilter('wk-done-only',dataset.events,'stato_azione',['Completata'],'az-s
 control('az-scrivania','wk-owner',dataset.events,'responsabile_azione','Profilo', { type: 'SINGLE_SELECT', defaultValues: ['Responsabile procedimento A'] });
 control('az-scrivania','wk-priority',dataset.events,'priorita','Priorità');
 
+// Un unico anno selezionato nell'analisi governa tutte le viste con eventi datati.
+// Le anagrafiche statiche rimangono stock correnti: senza storicizzazione non si
+// possono ricostruire correttamente sedi o mezzi esistenti negli anni precedenti.
+yearControl('az-control-tower','Anno del procedimento', [
+  [dataset.ct,'data_avvio'], [dataset.events,'data_ingresso_fase',['ct-funnel']]
+]);
+yearControl('az-strutture','Anno degli atti', [[dataset.titles,'atto_data',['st-titles','st-title-types']]]);
+yearControl('az-mezzi','Anno delle letture km', [[dataset.vehicles,'data_km',['mz-km','mz-brand','mz-detail']]]);
+yearControl('az-autorizzazione','Anno del procedimento', [[dataset.ct,'data_avvio']]);
+yearControl('az-accreditamento','Anno della richiesta', [[dataset.requests,'data_presentazione']]);
+yearControl('az-visite','Anno delle attività', [
+  [dataset.visits,'data_pianificata'], [dataset.evaluators,'periodo_riferimento',['vi-evaluators','vi-capacity']],
+  [dataset.nc,'data_apertura',['vi-nc','vi-prescriptions','vi-gravity']]
+]);
+yearControl('az-scrivania','Anno di scadenza', [[dataset.events,'Data scadenza evento',null,true]]);
+
 const visualIds = definition.Sheets.flatMap(sheet => sheet.Visuals.map(item => Object.values(item)[0].VisualId));
 if (new Set(visualIds).size !== visualIds.length) throw new Error('VisualId duplicati');
 const bad = snapshot.datasets.filter(item => item.ingestionStatus !== 'COMPLETED' || item.ingestedRows !== item.expectedRows || item.missing?.length);
@@ -312,4 +378,5 @@ write('create-compact-analysis.request.json', { AwsAccountId: snapshot.account, 
 write('create-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn, Permissions: [{ Principal: config.userArn, Actions: dashboardOwnerActions }] });
 write('update-compact-analysis.request.json', { AwsAccountId: snapshot.account, AnalysisId: analysisId, Name: 'AZ | BI compatti 2026', Definition: definition, ThemeArn: themeArn });
 write('update-compact-dashboard.request.json', { AwsAccountId: snapshot.account, DashboardId: dashboardId, Name: 'AZ | Governance BI - viste compatte', Definition: definition, ThemeArn: themeArn });
+write('update-theme.request.json', { AwsAccountId: snapshot.account, ThemeId: 'az-governance-bi-theme', Name: 'Azienda Zero | Governance BI', BaseThemeId: 'CLASSIC', Configuration: quicksightTheme });
 console.log(`${snapshot.datasets.length} dataset, ${definition.Sheets.length} fogli, ${visualIds.length} visual, ${definition.FilterGroups.length} filtri`);

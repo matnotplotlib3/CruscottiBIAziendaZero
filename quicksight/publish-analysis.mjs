@@ -77,7 +77,10 @@ function normalized(definition) {
   if (!definition || typeof definition !== 'object') return definition;
   return Object.fromEntries(Object.entries(definition)
     .filter(([key, value]) => !(key === 'DrillDownFilters' && Array.isArray(value) && value.length === 0))
-    .filter(([key, value]) => !(key === 'TitleOptions' && value?.Visibility === 'VISIBLE' && Object.keys(value).length === 2 && Object.keys(value.FontConfiguration || {}).length === 0))
+    .filter(([key, value]) => !(key === 'TitleOptions' && value?.Visibility === 'VISIBLE' &&
+      Object.keys(value).length === 2 &&
+      (Object.keys(value.FontConfiguration || {}).length === 0 ||
+       (Object.keys(value.FontConfiguration || {}).length === 1 && value.FontConfiguration?.FontSize?.Relative === 'MEDIUM'))))
     .map(([key, value]) => [key, normalized(value)]));
 }
 

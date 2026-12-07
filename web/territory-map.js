@@ -1,8 +1,8 @@
+import { ulssColors } from './quicksight-theme.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const WIDTH = 900;
 const HEIGHT = 620;
 const PROVINCE_ORDER = ['BL', 'TV', 'VI', 'VE', 'VR', 'PD', 'RO'];
-const ULSS_COLORS = ['#03045E', '#0077B6', '#00B4D8', '#5E60CE', '#023E8A', '#006D8F', '#4361A1', '#0096C7', '#7B78CF'];
 const number = value => new Intl.NumberFormat('it-IT').format(value);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -56,7 +56,7 @@ export async function mountTerritoryMap(container, { initialProvince = 'TUTTE', 
   const counts = new Map(PROVINCE_ORDER.map(code => [code, 0]));
   for (const site of sites) counts.set(site.provinceCode, (counts.get(site.provinceCode) || 0) + 1);
   const ulss = [...new Set(sites.map(site => site.ulss))].sort((a, b) => a.localeCompare(b, 'it'));
-  const ulssColor = new Map(ulss.map((name, index) => [name, ULSS_COLORS[index % ULSS_COLORS.length]]));
+  const ulssColor = new Map(ulss.map((name, index) => [name, ulssColors[index % ulssColors.length]]));
 
   container.innerHTML = `<div class="territory-head"><div><span class="territory-kicker">Esplora il territorio</span><h2>Province e sedi sulla stessa mappa</h2><p>Passa su un'area o su un punto. Seleziona una provincia per aggiornare anche QuickSight.</p></div><div class="territory-total"><strong>${number(sites.length)}</strong><span>sedi localizzate</span></div></div><div class="territory-body"><div class="territory-canvas"><svg class="territory-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa delle province del Veneto e delle sedi"><g class="territory-shapes"></g><g class="territory-points"></g></svg><div class="territory-tooltip" role="status" hidden></div><div class="territory-map-note">Confini ISTAT 2026 · sedi del campione BI</div></div><div class="territory-aside"><div class="territory-aside-head"><strong>Province</strong><button class="territory-all" type="button">Tutto il Veneto</button></div><div class="territory-provinces"></div><div class="territory-legend"><strong>Punti per ULSS</strong><div class="territory-ulss"></div></div><div class="territory-status" role="status" aria-live="polite"></div></div></div>`;
   const svg = container.querySelector('.territory-svg');

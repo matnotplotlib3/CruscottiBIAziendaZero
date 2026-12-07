@@ -1,5 +1,5 @@
 import { formatDisplayDate } from './date.js';
-import { quicksightTheme } from './quicksight-theme.js';
+import { quicksightTheme, ulssColors } from './quicksight-theme.js';
 import { mountTerritoryMap } from './territory-map.js';
 
 const labels = {
@@ -30,7 +30,7 @@ const quicksightEditorial = {
   visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
-const colors = ['#03045e', '#0077b6', '#00b4d8', '#5e60ce', '#4361a1', '#0096c7'];
+const colors = ulssColors;
 const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0, territoryProvince: 'TUTTE', territoryMap: null };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
