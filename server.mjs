@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { loadData, parseCsv, buildView, buildDetail, buildWorkspace, filtersFor, VIEW_IDS } from './lib/data.mjs';
+import { loadData, buildView, buildDetail, buildWorkspace, filtersFor, VIEW_IDS } from './lib/data.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const data = loadData(path.join(root, 'data'));
@@ -19,25 +19,6 @@ const configPath = path.join(root, 'config.local.json');
 const config = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {};
 const execFileAsync = promisify(execFile);
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.geojson': 'application/geo+json; charset=utf-8', '.ico': 'image/x-icon' };
-const compactDataDir = process.env.COMPACT_DATA_DIR || path.join(root, '..', 'outputs', 'bi_real_plus_mock_compact_20261202');
-const territoryCsv = path.join(compactDataDir, 'vw_bi_strutture_sedi_geografia.csv');
-const venetoProvinces = new Set(['BL', 'PD', 'RO', 'TV', 'VE', 'VI', 'VR']);
-const territoryCache = { mtimeMs: -1, payload: null };
-
-function territoryData() {
-  const stat = fs.statSync(territoryCsv);
-  if (territoryCache.mtimeMs === stat.mtimeMs && territoryCache.payload) return territoryCache.payload;
-  const rows = parseCsv(fs.readFileSync(territoryCsv, 'utf8').replace(/^\uFEFF/, ''));
-  const sites = rows.filter(row => venetoProvinces.has(row.provincia_sigla)).map(row => ({
-    id: row.sede_id, name: row.denominazione, municipality: row.comune_denominazione,
-    provinceCode: row.provincia_sigla, ulss: row.ulss_nome,
-    lat: Number(row.latitudine), lon: Number(row.longitudine)
-  })).filter(site => Number.isFinite(site.lat) && Number.isFinite(site.lon));
-  territoryCache.mtimeMs = stat.mtimeMs;
-  territoryCache.payload = { sites, sourceAt: new Date(stat.mtimeMs).toISOString() };
-  return territoryCache.payload;
-}
-
 function json(response, status, body) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   response.end(JSON.stringify(body));
@@ -82,10 +63,6 @@ const server = http.createServer(async (request, response) => {
     if (!['GET', 'HEAD'].includes(request.method)) return json(response, 405, { error: 'Metodo non consentito' });
     if (url.pathname === '/api/bootstrap') {
       return json(response, 200, { apiVersion: 2, views: VIEW_IDS, filters: filtersFor(data), freshness: { referenceAt, geographyAt }, quicksight: { configured: Boolean(config.accountId && config.userArn), dashboards: Object.keys(config.dashboards || {}), sheets: config.sheets || {}, compactUpdatedAt: config.compactUpdatedAt || null } });
-    }
-    if (url.pathname === '/api/territory') {
-      try { return json(response, 200, territoryData()); }
-      catch { return json(response, 503, { error: 'CSV geografico compatto non disponibile. Configura COMPACT_DATA_DIR e riavvia il server.' }); }
     }
     if (url.pathname === '/api/workspace') {
       return json(response, 200, buildWorkspace(data, url.searchParams.get('assignee')));

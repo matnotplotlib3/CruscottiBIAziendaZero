@@ -103,10 +103,6 @@ select:focus-visible, input:focus-visible, tr[tabindex]:focus-visible,
 .embed-utilities { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
 .data-freshness { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--deep-twilight); background: #f4f8f6; white-space: nowrap; font-size: 12px; }
 .data-freshness::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--turquoise-surf); box-shadow: 0 0 0 4px #d7f0f8; }
-.reset-filters { border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--deep-twilight); padding: 8px 11px; font-size: 12px; font-weight: 700; }
-.reset-filters:hover { border-color: var(--turquoise-surf); background: #eaf8fc; }
-.reset-filters:disabled { opacity: .55; cursor: wait; }
-.reset-filters:focus-visible { outline: 3px solid var(--frosted-blue); outline-offset: 2px; }
 .embed-container { --qs-scale: .88; --qs-inverse: 1.136364; height: 1050px; min-height: 1050px; overflow: hidden; background: #f4f8f6; }
 .embed-container > iframe { display: block; width: calc(100% * var(--qs-inverse)) !important; height: calc(1050px * var(--qs-inverse)) !important; max-width: none; transform: scale(var(--qs-scale)); transform-origin: top left; border: 0; }
 @media (max-width: 980px) {
@@ -119,5 +115,5 @@ select:focus-visible, input:focus-visible, tr[tabindex]:focus-visible,
   .data-freshness { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar, .nav-item, .reset-filters { transition: none; }
+  .sidebar, .nav-item { transition: none; }
 }

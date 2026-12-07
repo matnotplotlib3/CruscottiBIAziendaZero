@@ -1,7 +1,5 @@
 import { formatDisplayDate } from './date.js';
 import { quicksightTheme, ulssColors } from './quicksight-theme.js';
-import { mountTerritoryMap } from './territory-map.js';
-import { currentYearPeriod, resolvePeriod, shiftDay } from './period-filter.js';
 
 const labels = {
   'control-tower': 'Control Tower',
@@ -24,7 +22,7 @@ const quicksightMetadata = {
 };
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
-  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Passa su una provincia nella mappa di sinistra per evidenziarla e vedere il numero di sedi. Clicca la sua area per filtrare i punti e la distribuzione territoriale.', mark: '⌖' },
+  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe QuickSight mostrano le sedi per provincia e per ULSS. Seleziona una provincia dal controllo del foglio o clicca un punto della mappa per filtrare i visual territoriali.', mark: '⌖' },
   mezzi: { code: 'Parco mezzi', cue: 'Dotazione e titoli', summary: 'La composizione del parco e la distribuzione dei chilometri aiutano a leggere stato, anzianità e provvedimenti.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
@@ -32,7 +30,7 @@ const quicksightEditorial = {
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
 const colors = ulssColors;
-const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, periodInitialized: false, period: currentYearPeriod(), pendingView: null, renderId: 0, territoryProvince: 'TUTTE', territoryMap: null };
+const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
 
@@ -185,170 +183,21 @@ function workspacePage(data) {
 
 function quicksightPage(data) {
   const configured = state.bootstrap.quicksight.dashboards.includes(state.view);
-  return `${pageHeader(data)}${configured ? periodFilterMarkup() : ''}<section class="panel quicksight-panel" id="quickPanel"><div class="quicksight-intro"><div class="qs-icon">◫</div><h2>${configured ? 'Apertura della dashboard QuickSight' : 'Dashboard QuickSight da collegare'}</h2><p>${configured ? 'Apro la dashboard privata e seleziono la sezione richiesta.' : 'La dashboard QuickSight non è configurata in questo ambiente.'}</p>${configured ? '<div class="loading">Collegamento in corso…</div>' : quicksightOnly ? '' : '<button class="primary-button" id="backToPreview">Esplora i dati demo</button>'}</div></section>`;
-}
-
-function periodFilterMarkup() {
-  const period = state.period;
-  const selected = resolvePeriod(period);
-  const modes = [['year', 'Anno intero'], ['month', 'Mese'], ['range', 'Dal–al'], ['from', 'Da una data a oggi']];
-  return `<section class="period-filter" id="periodFilter" aria-label="Finestra temporale del cruscotto">
-    <div class="period-filter-heading">
-      <div><span class="period-kicker">Finestra di analisi</span><h2>Esplora il periodo</h2></div>
-      <output id="periodSummary">${escapeHtml(formatDisplayDate(selected.start))} — ${escapeHtml(formatDisplayDate(selected.end))}</output>
-    </div>
-    <form id="periodForm" class="period-filter-fields">
-      <label>Selezione<select id="periodMode" name="mode">${modes.map(([value, label]) => option(value, period.mode, label)).join('')}</select></label>
-      <label class="period-field" ${period.mode === 'year' ? '' : 'hidden'}>Anno<input name="year" type="number" min="2000" max="2100" value="${escapeHtml(period.year)}"></label>
-      <label class="period-field" ${period.mode === 'month' ? '' : 'hidden'}>Mese<input name="month" type="month" value="${escapeHtml(period.month)}"></label>
-      <label class="period-field" ${period.mode === 'range' || period.mode === 'from' ? '' : 'hidden'}>Dal<input name="start" type="date" value="${escapeHtml(period.start)}"></label>
-      <label class="period-field" ${period.mode === 'range' ? '' : 'hidden'}>Al, incluso<input name="end" type="date" value="${escapeHtml(period.end)}"></label>
-      <button class="period-apply" type="submit" ${state.embedLoading || !state.embedExperience ? 'disabled' : ''}>Applica</button>
-    </form>
-    <p class="period-hint">Il periodo filtra le viste con eventi datati e le relative tabelle. Sedi, soggetti e dotazioni senza storico restano una fotografia corrente. Il confronto dei KPI usa l’intervallo precedente della stessa durata.</p>
-    <div class="period-status" id="periodStatus" role="status" aria-live="polite"></div>
-  </section>`;
-}
-
-function refreshPeriodFilter() {
-  const panel = document.getElementById('periodFilter');
-  if (!panel) return;
-  panel.outerHTML = periodFilterMarkup();
-  bindPeriodFilter();
-}
-
-function bindPeriodFilter() {
-  const form = document.getElementById('periodForm');
-  if (!form) return;
-  form.querySelector('.period-apply').disabled = state.embedLoading || !state.embedExperience;
-  form.elements.mode.onchange = event => {
-    state.period = { ...state.period, mode: event.target.value };
-    refreshPeriodFilter();
-  };
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (!state.embedExperience || state.embedLoading) return;
-    const candidate = {
-      mode: form.elements.mode.value, year: form.elements.year.value,
-      month: form.elements.month.value, start: form.elements.start.value, end: form.elements.end.value
-    };
-    const status = document.getElementById('periodStatus');
-    try {
-      const selected = resolvePeriod(candidate);
-      form.querySelector('.period-apply').disabled = true;
-      await state.embedExperience.setParameters(selected.parameters);
-      state.period = candidate;
-      refreshPeriodFilter();
-      document.getElementById('periodStatus').textContent = 'Periodo applicato a grafici e tabelle con data.';
-    } catch (error) {
-      status.textContent = error.message || 'Impossibile applicare il periodo.';
-      form.querySelector('.period-apply').disabled = false;
-    }
-  };
-}
-
-async function syncPeriodFromQuickSight() {
-  if (!state.embedExperience || !document.getElementById('periodForm')) return;
-  try {
-    const parameters = await state.embedExperience.getParameters();
-    const rawStart = parameters.find(item => item.Name === 'DataInizio')?.Values?.[0];
-    const rawEnd = parameters.find(item => item.Name === 'DataFine')?.Values?.[0];
-    const asDay = value => {
-      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
-      return new Date(value).toISOString().slice(0, 10);
-    };
-    const start = asDay(rawStart);
-    const end = shiftDay(asDay(rawEnd), -1);
-    const selected = resolvePeriod(state.period);
-    if (selected.start !== start || selected.end !== end) {
-      state.period = { ...state.period, mode: 'range', start, end };
-      refreshPeriodFilter();
-      document.getElementById('periodStatus').textContent = 'Periodo aggiornato dai controlli QuickSight.';
-    }
-  } catch { /* Il controllo nativo rimane operativo se la sincronizzazione non riesce. */ }
+  return `${pageHeader(data)}<section class="panel quicksight-panel" id="quickPanel"><div class="quicksight-intro"><div class="qs-icon">◫</div><h2>${configured ? 'Apertura della dashboard QuickSight' : 'Dashboard QuickSight da collegare'}</h2><p>${configured ? 'Apro la dashboard privata e seleziono la sezione richiesta.' : 'La dashboard QuickSight non è configurata in questo ambiente.'}</p>${configured ? '<div class="loading">Collegamento in corso…</div>' : quicksightOnly ? '' : '<button class="primary-button" id="backToPreview">Esplora i dati demo</button>'}</div></section>`;
 }
 
 function embedGuidance(view) {
   const editorial = quicksightEditorial[view];
   const guidance = view === 'workspace'
     ? 'Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.'
-    : `Scegli il periodo nel pannello sopra; usa i controlli del foglio per gli altri filtri. ${editorial.cue}.`;
+    : `Usa i controlli nativi QuickSight per scegliere il periodo e gli altri filtri. ${editorial.cue}.`;
   const referenceAt = quicksightOnly ? state.bootstrap.quicksight?.compactUpdatedAt : state.bootstrap.freshness?.referenceAt;
   const geographyAt = state.bootstrap.freshness?.geographyAt;
   const freshness = quicksightOnly && referenceAt ? `Pacchetto dati ${formatDisplayDate(referenceAt)} · origine mista`
     : view === 'strutture' && geographyAt
     ? `Geografia ${formatDisplayDate(geographyAt)} · base ${formatDisplayDate(referenceAt)}`
     : referenceAt ? `Riferimento campione ${formatDisplayDate(referenceAt)}` : 'Data del campione non disponibile';
-  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri del cruscotto'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span><button class="reset-filters" id="resetFilters" type="button">Reimposta filtri</button></div>`;
-}
-
-async function setTerritoryProvince(province) {
-  const previous = state.territoryProvince;
-  state.territoryProvince = province;
-  if (!state.embedExperience || state.embedLoading) return;
-  try { await state.embedExperience.setParameters([{ Name: 'ProvinciaFocus', Values: [province] }]); }
-  catch (error) { state.territoryProvince = previous; throw error; }
-}
-
-async function syncTerritoryFromQuickSight() {
-  if (!state.embedExperience || state.view !== 'strutture') return;
-  try {
-    const parameters = await state.embedExperience.getParameters();
-    if (state.view !== 'strutture') return;
-    const province = parameters.find(item => item.Name === 'ProvinciaFocus')?.Values?.[0] || 'TUTTE';
-    state.territoryProvince = province;
-    state.territoryMap?.setProvince(province);
-  } catch { /* Il filtro del foglio resta utilizzabile anche senza sincronizzazione inversa. */ }
-}
-
-function syncTerritoryPanel() {
-  const existing = document.getElementById('territoryMap');
-  if (!quicksightOnly || state.view !== 'strutture' || state.mode !== 'quicksight') {
-    existing?.remove();
-    state.territoryMap = null;
-    return;
-  }
-  if (existing) return;
-  const panel = document.createElement('section');
-  panel.id = 'territoryMap';
-  panel.className = 'territory-section';
-  panel.setAttribute('aria-label', 'Esplorazione geografica delle sedi');
-  panel.innerHTML = '<div class="loading">Caricamento della mappa territoriale…</div>';
-  document.getElementById('quickPanel')?.before(panel);
-  mountTerritoryMap(panel, { initialProvince: state.territoryProvince, onProvinceChange: setTerritoryProvince })
-    .then(map => { if (panel.isConnected && map) { state.territoryMap = map; map.setProvince(state.territoryProvince); } })
-    .catch(error => { if (panel.isConnected) panel.innerHTML = `<div class="error-message">${escapeHtml(error.message)}</div>`; });
-}
-
-function bindResetFilters() {
-  const button = document.getElementById('resetFilters');
-  if (!button) return;
-  button.disabled = state.embedLoading || !state.embedExperience;
-  button.onclick = async () => {
-    if (!state.embedExperience || state.embedLoading) return;
-    state.embedLoading = true;
-    button.disabled = true;
-    const message = document.getElementById('embedMessage');
-    try {
-      await state.embedExperience.reset();
-      state.period = currentYearPeriod();
-      await state.embedExperience.setParameters(resolvePeriod(state.period).parameters);
-      refreshPeriodFilter();
-      if (state.view === 'strutture') {
-        await state.embedExperience.setParameters([{ Name: 'ProvinciaFocus', Values: ['TUTTE'] }]);
-        state.territoryProvince = 'TUTTE';
-        state.territoryMap?.setProvince('TUTTE');
-      }
-      if (message) message.textContent = 'Filtri reimpostati.';
-    } catch (error) {
-      if (message) message.textContent = `Impossibile reimpostare i filtri: ${error.message || 'riprova.'}`;
-    } finally {
-      state.embedLoading = false;
-      button.disabled = false;
-      bindPeriodFilter();
-      flushPendingView();
-    }
-  };
+  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri QuickSight'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
 }
 
 function flushPendingView() {
@@ -372,22 +221,10 @@ function bindModeButtons() {
   document.getElementById('quickMode').onclick = () => { state.mode = 'quicksight'; render(); };
 }
 
-async function finishEmbedLoad() {
-  if (!state.embedExperience || state.periodInitialized) return;
-  state.periodInitialized = true;
-  try {
-    await state.embedExperience.setParameters(resolvePeriod(state.period).parameters);
-    if (state.view === 'strutture' && state.territoryProvince !== 'TUTTE') await setTerritoryProvince(state.territoryProvince);
-    else await syncTerritoryFromQuickSight();
-  } catch (error) {
-    const message = document.getElementById('embedMessage');
-    if (message) message.textContent = `Impossibile impostare i filtri iniziali: ${error.message || 'riprova.'}`;
-  } finally {
-    state.embedLoading = false;
-    bindResetFilters();
-    bindPeriodFilter();
-    flushPendingView();
-  }
+function finishEmbedLoad() {
+  if (!state.embedExperience) return;
+  state.embedLoading = false;
+  flushPendingView();
 }
 
 async function render() {
@@ -428,28 +265,21 @@ async function render() {
     if (reuseEmbed) {
       document.getElementById('pageHeader').outerHTML = pageHeader(state.data);
       document.querySelector('.embed-guidance').innerHTML = embedGuidance(view);
-      bindPeriodFilter();
       document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-      syncTerritoryPanel();
       bindModeButtons();
       state.embedLoading = true;
-      bindPeriodFilter();
       try {
         await state.embedExperience.setSelectedSheetId(state.bootstrap.quicksight.sheets[view]);
-        if (view === 'strutture') await syncTerritoryFromQuickSight();
       } catch (error) {
         const message = document.getElementById('embedMessage');
         if (message) message.textContent = `Cambio di foglio non riuscito: ${error.message || 'ricarica la pagina e riprova.'}`;
       } finally {
         state.embedLoading = false;
-        bindResetFilters();
-        bindPeriodFilter();
         flushPendingView();
       }
       return;
     }
     main.innerHTML = state.mode === 'preview' ? previewPage(state.data) : quicksightPage(state.data);
-    syncTerritoryPanel();
     document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
     bindModeButtons();
     if (state.mode === 'preview') {
@@ -468,14 +298,11 @@ async function render() {
       try {
         state.embedLoading = true;
         state.embedLoaded = false;
-        state.periodInitialized = false;
         const result = await getJson(`/api/embed/${view}`);
         if (renderId !== state.renderId) return;
         if (!window.QuickSightEmbedding?.createEmbeddingContext) throw new Error('Client QuickSight non disponibile.');
         const guidance = embedGuidance(view);
         document.getElementById('quickPanel').innerHTML = `<div class="embed-guidance">${guidance}</div><div id="embedContainer" class="embed-container" aria-label="Dashboard QuickSight"></div><div id="embedMessage" class="embed-message" role="status"></div>`;
-        bindResetFilters();
-        bindPeriodFilter();
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
@@ -488,7 +315,6 @@ async function render() {
                   finishEmbedLoad();
                 }
               }
-              if (event.eventName === 'PARAMETERS_CHANGED') { syncTerritoryFromQuickSight(); syncPeriodFromQuickSight(); }
               const message = document.getElementById('embedMessage');
               if (message && event.eventName === 'ERROR_OCCURRED') {
                 state.embedLoading = false;
