@@ -40,7 +40,6 @@ const definition = {
     { DataSetIdentifier: dataset.ct, Name: 'Pratica fuori SLA', Expression: "ifelse({classe_rischio_sla}='Fuori SLA',1,0)" },
     { DataSetIdentifier: dataset.ct, Name: 'Totale pratiche', Expression: '1' },
     { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'01 · Protocollo',{ordine_fase}=2,'02 · Verifica formale',{ordine_fase}=3,'03 · Istruttoria',{ordine_fase}=4,'04 · Integrazioni',{ordine_fase}=5,'05 · Valutazione',{ordine_fase}=6,'06 · Pianif. visita',{ordine_fase}=7,'07 · Visita','08 · Parere')" },
-    { DataSetIdentifier: dataset.events, Name: 'Data scadenza evento', Expression: "parseDate({data_scadenza},'yyyy-MM-dd')" },
     { DataSetIdentifier: dataset.sites, Name: 'Coordinate valide', Expression: 'ifelse({sede_id}=4671 AND {longitudine}<10,0,1)' },
     { DataSetIdentifier: dataset.sites, Name: 'ULSS breve', Expression: "ifelse({ulss_id}=1,'ULSS 1',{ulss_id}=2,'ULSS 2',{ulss_id}=3,'ULSS 3',{ulss_id}=4,'ULSS 4',{ulss_id}=5,'ULSS 5',{ulss_id}=6,'ULSS 6',{ulss_id}=7,'ULSS 7',{ulss_id}=8,'ULSS 8',{ulss_id}=9,'ULSS 9','Non assegnata')" },
     { DataSetIdentifier: dataset.sites, Name: 'ULSS visibile', Expression: "ifelse(${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)" },
@@ -361,23 +360,6 @@ sheet('az-visite','06 · Visite','Visite e valutazioni','Capacità dei valutator
 control('az-visite','vi-type',dataset.visits,'tipo_visita','Tipo visita');
 control('az-visite','vi-status',dataset.visits,'stato_visita','Stato visita');
 
-sheet('az-scrivania','07 · La mia scrivania','La mia scrivania','Scadenze e carico del profilo dimostrativo',[
-  kpi('wk-all','Attività in scadenza',dataset.events,'scadenza_id','DISTINCT_COUNT','Intervallo scelto · confronto precedente',{ name: 'Data scadenza evento', calculated: true }),
-  kpi('wk-overdue','Scadute',dataset.events,'scadenza_id','DISTINCT_COUNT','Intervallo scelto · confronto precedente',{ name: 'Data scadenza evento', calculated: true }),
-  kpi('wk-urgent','Urgenti',dataset.events,'scadenza_id','DISTINCT_COUNT','Intervallo scelto · confronto precedente',{ name: 'Data scadenza evento', calculated: true }),
-  kpi('wk-done','Completate',dataset.events,'scadenza_id','DISTINCT_COUNT','Intervallo scelto · confronto precedente',{ name: 'Data scadenza evento', calculated: true })
-], [
-  heatmap('wk-calendar','Calendario di carico: priorità × settimana',dataset.events,'priorita','Data scadenza evento','scadenza_id','DISTINCT_COUNT','WEEK',true),
-  bar('wk-types','Attività per tipo',dataset.events,'tipo_azione','scadenza_id','DISTINCT_COUNT'),
-  pie('wk-status','Stato delle attività',dataset.events,'stato_azione','scadenza_id','DISTINCT_COUNT')
-], [[0,23,7,19],[23,13,7,19],[0,36,26,12]], table('wk-detail','Attività e scadenze',dataset.events,['scadenza_id','descrizione_azione','priorita','stato_azione','Data scadenza evento','responsabile_azione']));
-categoryFilter('wk-events-only',dataset.events,'tipo_evento',['Scadenza'],'az-scrivania');
-categoryFilter('wk-overdue-only',dataset.events,'stato_azione',['Scaduta'],'az-scrivania',['wk-overdue']);
-categoryFilter('wk-urgent-only',dataset.events,'flag_urgente',['true'],'az-scrivania',['wk-urgent']);
-categoryFilter('wk-done-only',dataset.events,'stato_azione',['Completata'],'az-scrivania',['wk-done']);
-control('az-scrivania','wk-owner',dataset.events,'responsabile_azione','Profilo', { type: 'SINGLE_SELECT', defaultValues: ['Responsabile procedimento A'] });
-control('az-scrivania','wk-priority',dataset.events,'priorita','Priorità');
-
 // Un unico intervallo selezionato governa tutte le viste con eventi datati.
 // Le anagrafiche statiche rimangono stock correnti: senza storicizzazione non si
 // possono ricostruire correttamente sedi o mezzi esistenti negli anni precedenti.
@@ -397,7 +379,6 @@ periodControl('az-visite', [
   [dataset.visits,'data_pianificata'], [dataset.evaluators,'periodo_riferimento',['vi-evaluators','vi-capacity']],
   [dataset.nc,'data_apertura',['vi-nc','vi-prescriptions','vi-gravity']]
 ]);
-periodControl('az-scrivania', [[dataset.events,'Data scadenza evento',null,true]]);
 
 const visualIds = definition.Sheets.flatMap(sheet => sheet.Visuals.map(item => Object.values(item)[0].VisualId));
 if (new Set(visualIds).size !== visualIds.length) throw new Error('VisualId duplicati');

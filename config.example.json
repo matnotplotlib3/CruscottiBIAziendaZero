@@ -16,8 +16,7 @@
     "mezzi": "ID_DASHBOARD",
     "autorizzazione": "ID_DASHBOARD",
     "accreditamento": "ID_DASHBOARD",
-    "visite": "ID_DASHBOARD",
-    "workspace": "ID_DASHBOARD"
+    "visite": "ID_DASHBOARD"
   },
   "sheets": {
     "control-tower": "az-control-tower",
@@ -25,7 +24,6 @@
     "mezzi": "az-mezzi",
     "autorizzazione": "az-autorizzazione",
     "accreditamento": "az-accreditamento",
-    "visite": "az-visite",
-    "workspace": "az-scrivania"
+    "visite": "az-visite"
   }
 }

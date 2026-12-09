@@ -6,7 +6,7 @@ La versione corrente usa **13 viste compatte** caricate come dataset QuickSight 
 
 ## Aprire la demo
 
-Servono Node.js 20+, AWS CLI v2 e un profilo SSO AWS autorizzato a QuickSight. Copiare `config.example.json` in `config.local.json` e compilare `accountId`, `userArn`, `awsProfile`, `awsCliPath`. Impostare `dashboards` con l'ID della dashboard privata nelle sette voci e lasciare gli ID dei fogli in `sheets`. Il file locale è escluso da Git.
+Servono Node.js 20+, AWS CLI v2 e un profilo SSO AWS autorizzato a QuickSight. Copiare `config.example.json` in `config.local.json` e compilare `accountId`, `userArn`, `awsProfile`, `awsCliPath`. Impostare `dashboards` con l'ID della dashboard privata nelle sei voci e lasciare gli ID dei fogli in `sheets`. Il file locale è escluso da Git.
 
 ```powershell
 aws sso login --profile "AU/AC"
@@ -27,11 +27,12 @@ Se la sessione SSO scade, eseguire di nuovo `aws sso login --profile "AU/AC"` in
 | Autorizzazione | Tempi netti per fase, flusso stato → fase, avanzamento delle pratiche |
 | Accreditamento | Richieste, rinnovi, pareri e flusso tipo richiesta → stato |
 | Visite e valutatori | Calendario del carico, radar della saturazione, non conformità e durata |
-| La mia scrivania | Attività, scadenze, heatmap settimanale e filtro per profilo dimostrativo |
+
+La scrivania personale è gestita in altre aree del portale e non fa parte dei sei cruscotti BI.
 
 Ogni foglio ha controlli di filtro nativi QuickSight e una sola tabella di dettaglio. I controlli **Dal** e **Prima del** definiscono l'intervallo, con default sull'anno corrente; per un mese o una finestra personalizzata impostare i due estremi. Il comando di ripristino nella barra QuickSight reimposta i filtri. I controlli filtrano i visual applicabili; le anagrafiche senza storico restano una fotografia corrente. I conteggi delle viste accorpate usano ID distinti: una richiesta con più pareri, una visita con più assegnazioni o una non conformità con più prescrizioni viene contata una sola volta nel KPI padre.
 
-Nel foglio **Strutture, sedi e titoli**, entrambe le mappe sono visual QuickSight modificabili nell'analisi: quella a sinistra mostra i punti delle sedi colorati per provincia; quella a destra li colora per ULSS. Il clic su un punto della mappa sinistra o il controllo nativo **Provincia** imposta `ProvinciaFocus` e filtra i visual territoriali; **TUTTE** ripristina il Veneto intero. I punti mostrano il nome della sede nel tooltip; più sedi con coordinate identiche vengono raggruppate. La selezione di un poligono provinciale non è disponibile in questi visual. Una riga con codice provincia `VB` è esclusa dai visual territoriali perché fuori Veneto, ma resta nel dataset sorgente. I KPI Soggetti, Unità di offerta e Titoli e il grafico Tipologie di titolo sono conteggi complessivi, perché i rispettivi dataset non hanno ancora una relazione territoriale utilizzabile dal filtro. Le ULSS sono categorie amministrative, non poligoni cartografici. I campi `tipo_base_demo` e `flag_base_demo` rappresentano una classificazione simulata e non sono usati come basi reali. La provincia dei mezzi è quella della **sede legale del titolare**, non la posizione fisica del mezzo. La scrivania filtra un profilo dimostrativo: non applica autorizzazioni per identità; in produzione serve RLS o un controllo di accesso backend.
+Nel foglio **Strutture, sedi e titoli**, entrambe le mappe sono visual QuickSight modificabili nell'analisi: quella a sinistra mostra i punti delle sedi colorati per provincia; quella a destra li colora per ULSS. Il clic su un punto della mappa sinistra o il controllo nativo **Provincia** imposta `ProvinciaFocus` e filtra i visual territoriali; **TUTTE** ripristina il Veneto intero. I punti mostrano il nome della sede nel tooltip; più sedi con coordinate identiche vengono raggruppate. La selezione di un poligono provinciale non è disponibile in questi visual. Una riga con codice provincia `VB` è esclusa dai visual territoriali perché fuori Veneto, ma resta nel dataset sorgente. I KPI Soggetti, Unità di offerta e Titoli e il grafico Tipologie di titolo sono conteggi complessivi, perché i rispettivi dataset non hanno ancora una relazione territoriale utilizzabile dal filtro. Le ULSS sono categorie amministrative, non poligoni cartografici. I campi `tipo_base_demo` e `flag_base_demo` rappresentano una classificazione simulata e non sono usati come basi reali. La provincia dei mezzi è quella della **sede legale del titolare**, non la posizione fisica del mezzo.
 
 ## Aggiornare le viste compatte
 

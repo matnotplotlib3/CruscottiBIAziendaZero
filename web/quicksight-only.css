@@ -40,7 +40,6 @@ body[data-variant="quicksight-only"] #main[data-view="mezzi"] { --section-accent
 body[data-variant="quicksight-only"] #main[data-view="autorizzazione"] { --section-accent: var(--turquoise-surf); --section-wash: #e7f5f0; }
 body[data-variant="quicksight-only"] #main[data-view="accreditamento"] { --section-accent: var(--cool-violet); --section-wash: #f1edfa; }
 body[data-variant="quicksight-only"] #main[data-view="visite"] { --section-accent: #c86b65; --section-wash: #faefed; }
-body[data-variant="quicksight-only"] #main[data-view="workspace"] { --section-accent: var(--deep-twilight); --section-wash: #e7f0ed; }
 body[data-variant="quicksight-only"] .editorial-head {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 205px);
   align-items: stretch; min-height: 156px; margin-bottom: 16px; background: var(--light-cyan);
