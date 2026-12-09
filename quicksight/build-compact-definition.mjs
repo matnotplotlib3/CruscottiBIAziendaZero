@@ -317,7 +317,7 @@ sheet('az-mezzi','03 · Mezzi','Parco mezzi e provvedimenti','Tipologie, anziani
 control('az-mezzi','mz-type-filter',dataset.vehicles,'mezzo_tipologia_descrizione','Tipologia mezzo');
 control('az-mezzi','mz-status-filter',dataset.vehicles,'mezzo_stato_descrizione','Stato mezzo');
 
-sheet('az-autorizzazione','04 · Autorizzazione','Autorizzazione all’esercizio','Tempi e avanzamento delle istruttorie',[
+sheet('az-autorizzazione','04 · Autorizzazione',"Autorizzazione all'esercizio",'Tempi e avanzamento delle istruttorie',[
   kpi('au-total','Nuove autorizzazioni',dataset.ct,'procedimento_id','DISTINCT_COUNT','Intervallo scelto · confronto precedente','data_avvio'),
   kpi('au-open','Aperti',dataset.ct,'Pratica aperta','SUM','Intervallo scelto · confronto precedente','data_avvio'),
   kpi('au-days','Tempo medio netto',dataset.ct,'giorni_netti','AVERAGE','Intervallo scelto · confronto precedente','data_avvio'),
