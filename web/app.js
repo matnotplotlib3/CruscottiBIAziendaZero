@@ -1,6 +1,6 @@
 import { formatDisplayDate } from './date.js';
 import { quicksightTheme, ulssColors } from './quicksight-theme.js';
-import { selectDashboardSheet } from './sheet-navigation.js';
+import { dashboardSheetId, selectDashboardSheet } from './sheet-navigation.js';
 
 const labels = {
   'control-tower': 'Control Tower',
@@ -227,7 +227,7 @@ async function finishEmbedLoad() {
   if (!experience || state.embedFinishing) return;
   state.embedFinishing = true;
   try {
-    await selectDashboardSheet(experience, state.bootstrap.quicksight.sheets[state.view]);
+    await selectDashboardSheet(experience, state.bootstrap.quicksight.sheets[state.view], { dashboardId: state.bootstrap.quicksight.dashboardIds[state.view] });
   } catch (error) {
     if (state.embedExperience !== experience) return;
     if (!state.forceMultiSheet) {
@@ -258,7 +258,7 @@ async function finishEmbedLoad() {
 }
 
 async function render() {
-  if (state.bootstrap?.apiVersion !== 2) {
+  if (state.bootstrap?.apiVersion !== 3) {
     main.innerHTML = '<section class="version-notice"><h1>Riavvia il server della demo</h1><p>Il browser ha caricato il frontend aggiornato, ma il processo Node.js in esecuzione è ancora quello precedente.</p><ol><li>Nel terminale della demo premi <kbd>Ctrl+C</kbd>.</li><li>Esegui di nuovo <code>node server.mjs</code>.</li><li>Aggiorna questa pagina nel browser.</li></ol></section>';
     return;
   }
@@ -299,7 +299,7 @@ async function render() {
       bindModeButtons();
       state.embedLoading = true;
       try {
-        await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[view]);
+        await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[view], { dashboardId: state.bootstrap.quicksight.dashboardIds[view] });
       } catch (error) {
         state.embedLoading = false;
         state.embedExperience = null;
@@ -338,7 +338,7 @@ async function render() {
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
-          { locale: 'it-IT', sheetOptions: { initialSheetId: state.bootstrap.quicksight.sheets[view], singleSheet: !state.forceMultiSheet }, toolbarOptions: { export: true, reset: true, undoRedo: true },
+          { locale: 'it-IT', sheetOptions: { initialSheetId: dashboardSheetId(state.bootstrap.quicksight.dashboardIds[view], state.bootstrap.quicksight.sheets[view]), singleSheet: !state.forceMultiSheet }, toolbarOptions: { export: true, reset: true, undoRedo: true },
             themeOptions: { themeOverride: quicksightTheme },
             onMessage: event => {
               if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {

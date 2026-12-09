@@ -1,17 +1,32 @@
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-export async function selectDashboardSheet(experience, sheetId, { attempts = 4, delayMs = 250 } = {}) {
+export function dashboardSheetId(dashboardId, sheetId) {
+  if (!dashboardId || !sheetId) throw new Error('Dashboard o foglio QuickSight non configurato.');
+  return `${dashboardId}_${sheetId}`;
+}
+
+const matchesSheet = (selected, sheetId, dashboardId) =>
+  selected === sheetId || selected === dashboardSheetId(dashboardId, sheetId);
+
+export async function selectDashboardSheet(experience, sheetId, { dashboardId, attempts = 4, delayMs = 250 } = {}) {
   if (!sheetId) throw new Error('Foglio QuickSight non configurato.');
   let selected = await experience.getSelectedSheetId();
-  if (selected === sheetId) return;
+  if (matchesSheet(selected, sheetId, dashboardId)) return;
 
-  const result = await experience.setSelectedSheetId(sheetId);
+  const fullId = dashboardSheetId(dashboardId, sheetId);
+  const sheets = experience.getSheets ? await experience.getSheets().catch(() => []) : [];
+  const availableIds = Array.isArray(sheets) ? sheets.map(sheet => sheet.SheetId).filter(Boolean) : [];
+  const target = availableIds.find(id => id === fullId)
+    || availableIds.find(id => id.endsWith(`_${sheetId}`))
+    || (selected?.startsWith(`${dashboardId}_`) ? fullId : availableIds.find(id => id === sheetId) || fullId);
+
+  const result = await experience.setSelectedSheetId(target);
   if (String(result?.status || '').toUpperCase() === 'ERROR') {
     throw new Error(result?.message?.errorCode || result?.errorCode || 'QuickSight ha rifiutato il cambio di foglio.');
   }
   for (let attempt = 0; attempt < attempts; attempt++) {
     selected = await experience.getSelectedSheetId();
-    if (selected === sheetId) return;
+    if (matchesSheet(selected, sheetId, dashboardId)) return;
     if (attempt + 1 < attempts) await pause(delayMs);
   }
   throw new Error(`QuickSight è rimasto sul foglio ${selected || 'iniziale'}.`);
