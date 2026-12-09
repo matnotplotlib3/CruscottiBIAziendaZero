@@ -1,5 +1,6 @@
 import { formatDisplayDate } from './date.js';
 import { quicksightTheme, ulssColors } from './quicksight-theme.js';
+import { selectDashboardSheet } from './sheet-navigation.js';
 
 const labels = {
   'control-tower': 'Control Tower',
@@ -30,7 +31,7 @@ const quicksightEditorial = {
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
 const colors = ulssColors;
-const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, pendingView: null, renderId: 0 };
+const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, embedFinishing: false, forceMultiSheet: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
 
@@ -221,10 +222,39 @@ function bindModeButtons() {
   document.getElementById('quickMode').onclick = () => { state.mode = 'quicksight'; render(); };
 }
 
-function finishEmbedLoad() {
-  if (!state.embedExperience) return;
-  state.embedLoading = false;
-  flushPendingView();
+async function finishEmbedLoad() {
+  const experience = state.embedExperience;
+  if (!experience || state.embedFinishing) return;
+  state.embedFinishing = true;
+  try {
+    await selectDashboardSheet(experience, state.bootstrap.quicksight.sheets[state.view]);
+  } catch (error) {
+    if (state.embedExperience !== experience) return;
+    if (!state.forceMultiSheet) {
+      state.forceMultiSheet = true;
+      state.embedExperience = null;
+      state.embedLoaded = false;
+      state.embedLoading = false;
+      state.embedFinishing = false;
+      render();
+      return;
+    }
+    const container = document.getElementById('embedContainer');
+    if (container) container.replaceChildren();
+    const message = document.getElementById('embedMessage');
+    if (message) message.textContent = `Impossibile aprire il foglio richiesto: ${error.message}`;
+    state.embedExperience = null;
+    state.embedLoaded = false;
+    state.embedLoading = false;
+    state.embedFinishing = false;
+    flushPendingView();
+  } finally {
+    if (state.embedExperience === experience) {
+      state.embedLoading = false;
+      state.embedFinishing = false;
+      flushPendingView();
+    }
+  }
 }
 
 async function render() {
@@ -269,14 +299,16 @@ async function render() {
       bindModeButtons();
       state.embedLoading = true;
       try {
-        await state.embedExperience.setSelectedSheetId(state.bootstrap.quicksight.sheets[view]);
+        await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[view]);
       } catch (error) {
-        const message = document.getElementById('embedMessage');
-        if (message) message.textContent = `Cambio di foglio non riuscito: ${error.message || 'ricarica la pagina e riprova.'}`;
-      } finally {
         state.embedLoading = false;
-        flushPendingView();
+        state.embedExperience = null;
+        state.forceMultiSheet = true;
+        await render();
+        return;
       }
+      state.embedLoading = false;
+      flushPendingView();
       return;
     }
     main.innerHTML = state.mode === 'preview' ? previewPage(state.data) : quicksightPage(state.data);
@@ -306,7 +338,7 @@ async function render() {
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
-          { locale: 'it-IT', sheetOptions: { initialSheetId: state.bootstrap.quicksight.sheets[view], singleSheet: true }, toolbarOptions: { export: true, reset: true, undoRedo: true },
+          { locale: 'it-IT', sheetOptions: { initialSheetId: state.bootstrap.quicksight.sheets[view], singleSheet: !state.forceMultiSheet }, toolbarOptions: { export: true, reset: true, undoRedo: true },
             themeOptions: { themeOverride: quicksightTheme },
             onMessage: event => {
               if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {
