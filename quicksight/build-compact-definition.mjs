@@ -39,7 +39,7 @@ const definition = {
     { DataSetIdentifier: dataset.ct, Name: 'Pratica a rischio', Expression: "ifelse({classe_rischio_sla}='Fuori SLA' OR {classe_rischio_sla}='Alto' OR {classe_rischio_sla}='Medio',1,0)" },
     { DataSetIdentifier: dataset.ct, Name: 'Pratica fuori SLA', Expression: "ifelse({classe_rischio_sla}='Fuori SLA',1,0)" },
     { DataSetIdentifier: dataset.ct, Name: 'Totale pratiche', Expression: '1' },
-    { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'01 · Protocollo',{ordine_fase}=2,'02 · Verifica formale',{ordine_fase}=3,'03 · Istruttoria',{ordine_fase}=4,'04 · Integrazioni',{ordine_fase}=5,'05 · Valutazione',{ordine_fase}=6,'06 · Pianif. visita',{ordine_fase}=7,'07 · Visita','08 · Parere')" },
+    { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'Protocollo',{ordine_fase}=2,'Verifica formale',{ordine_fase}=3,'Istruttoria',{ordine_fase}=4,'Integrazioni',{ordine_fase}=5,'Valutazione',{ordine_fase}=6,'Pianif. visita',{ordine_fase}=7,'Visita','Parere')" },
     { DataSetIdentifier: dataset.sites, Name: 'Coordinate valide', Expression: 'ifelse({sede_id}=4671 AND {longitudine}<10,0,1)' },
     { DataSetIdentifier: dataset.sites, Name: 'ULSS breve', Expression: "ifelse({ulss_id}=1,'ULSS 1',{ulss_id}=2,'ULSS 2',{ulss_id}=3,'ULSS 3',{ulss_id}=4,'ULSS 4',{ulss_id}=5,'ULSS 5',{ulss_id}=6,'ULSS 6',{ulss_id}=7,'ULSS 7',{ulss_id}=8,'ULSS 8',{ulss_id}=9,'ULSS 9','Non assegnata')" },
     { DataSetIdentifier: dataset.sites, Name: 'ULSS visibile', Expression: "ifelse(${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)" },
@@ -154,11 +154,11 @@ function sankey(visualId, title, ds, source, destination, weight, aggregate = 'C
 }
 function radar(visualId, title, ds, category, color, value) {
   return visual('RadarChartVisual', visualId, title, { RadarChartAggregatedFieldWells: { Category: [dim(ds, category, visualId)], Color: [dim(ds, color, visualId)], Values: [val(ds, value, visualId, 'AVERAGE')] } },
-    { Shape: 'POLYGON', AxesRangeScale: 'SHARED', AlternateBandColorsVisibility: 'HIDDEN', CategoryAxis: { TickLabelOptions: { LabelOptions: { Visibility: 'VISIBLE' } } }, BaseSeriesSettings: { AreaStyleSettings: { Visibility: 'VISIBLE' } }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '110px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } } });
+    { Shape: 'POLYGON', AxesRangeScale: 'SHARED', AlternateBandColorsVisibility: 'HIDDEN', CategoryAxis: { TickLabelOptions: { LabelOptions: { Visibility: 'HIDDEN' } } }, CategoryLabelOptions: { Visibility: 'VISIBLE' }, BaseSeriesSettings: { AreaStyleSettings: { Visibility: 'VISIBLE' } }, Legend: { Position: 'BOTTOM', Visibility: 'VISIBLE', Height: '110px', ValueFontConfiguration: { FontSize: { Absolute: '11px' } } } });
 }
 function funnel(visualId, title, ds, category, value) {
   return visual('FunnelChartVisual', visualId, title, { FunnelChartAggregatedFieldWells: { Category: [dim(ds, category, visualId, 'DAY', true)], Values: [val(ds, value, visualId, 'DISTINCT_COUNT')] } },
-    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'INSIDE', LabelColor: '#FFFFFF', LabelFontConfiguration: { FontSize: { Absolute: '12px' } } } });
+    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'INSIDE', LabelColor: '#FFFFFF', LabelFontConfiguration: { FontSize: { Absolute: '11px' } } } });
 }
 function treemap(visualId, title, ds, group, value, aggregate = 'COUNT', focusColor = false) {
   const colorField = focusColor ? 'Intensità ULSS' : value;

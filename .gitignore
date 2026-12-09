@@ -17,6 +17,7 @@ quicksight/*.generated.json
 quicksight/*.request.json
 quicksight/*.geojson
 quicksight/*-analysis-definition.json
+quicksight/*-dashboard-definition.json
 
 # Editor e sistema operativo
 .DS_Store
