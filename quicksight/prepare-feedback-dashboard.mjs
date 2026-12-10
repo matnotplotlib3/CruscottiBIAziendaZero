@@ -7,9 +7,9 @@ const read = name => JSON.parse(fs.readFileSync(path.join(here, name), 'utf8').r
 const write = (name, value) => fs.writeFileSync(path.join(here, name),
   JSON.stringify(value, null, 2).replace(/[^\x00-\x7F]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n');
 const config = read('../config.local.json');
-const before = read('feedback-analysis.snapshot.json').Definition;
-const dashboard = read('feedback-dashboard.snapshot.json');
-const updated = read('feedback-analysis-updated.snapshot.json').Definition;
+const before = read(process.argv[2] || 'feedback-analysis.snapshot.json').Definition;
+const dashboard = read(process.argv[3] || 'feedback-dashboard.snapshot.json');
+const updated = read(process.argv[4] || 'feedback-analysis-updated.snapshot.json').Definition;
 const prefix = `${config.compactDashboardId}_`;
 const idMap = new Map();
 const hierarchyMap = new Map();
@@ -31,6 +31,11 @@ collect(before, dashboard.Definition);
 // ID introdotti con la nuova serie mensile, che non hanno corrispondenza nella vecchia dashboard.
 idMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
 hierarchyMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
+const previousTextBoxes = new Set(before.Sheets.flatMap(s => (s.TextBoxes || []).map(x => x.SheetTextBoxId)));
+for (const sheet of updated.Sheets) for (const box of sheet.TextBoxes || []) {
+  if (!previousTextBoxes.has(box.SheetTextBoxId))
+    idMap.set(box.SheetTextBoxId, `${prefix}${box.SheetTextBoxId}`);
+}
 function rebase(node, key = '') {
   if (typeof node === 'string') return (key === 'HierarchyId' ? hierarchyMap : idMap).get(node) || node;
   if (Array.isArray(node)) return node.map(item => rebase(item, key));
@@ -55,7 +60,7 @@ for (let i = 0; i < definition.Sheets.length; i++) {
   if (definition.Sheets[i].SheetId !== dashboard.Definition.Sheets[i].SheetId)
     throw new Error(`ID foglio ${i} non preservato`);
 }
-write('feedback-dashboard-update.request.json', {
+write(process.argv[5] || 'feedback-dashboard-update.request.json', {
   AwsAccountId: config.accountId, DashboardId: config.compactDashboardId,
   Name: dashboard.Name, Definition: definition, ThemeArn: dashboard.ThemeArn,
   VersionDescription: 'Feedback cruscotti: terminologia, formati italiani e grafici'
