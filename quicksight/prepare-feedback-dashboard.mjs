@@ -36,6 +36,11 @@ for (const sheet of updated.Sheets) for (const box of sheet.TextBoxes || []) {
   if (!previousTextBoxes.has(box.SheetTextBoxId))
     idMap.set(box.SheetTextBoxId, `${prefix}${box.SheetTextBoxId}`);
 }
+const previousVisuals = new Set(before.Sheets.flatMap(s => s.Visuals.map(x => Object.values(x)[0].VisualId)));
+for (const sheet of updated.Sheets) for (const item of sheet.Visuals) {
+  const visualId = Object.values(item)[0].VisualId;
+  if (!previousVisuals.has(visualId)) idMap.set(visualId, `${prefix}${visualId}`);
+}
 function rebase(node, key = '') {
   if (typeof node === 'string') return (key === 'HierarchyId' ? hierarchyMap : idMap).get(node) || node;
   if (Array.isArray(node)) return node.map(item => rebase(item, key));
