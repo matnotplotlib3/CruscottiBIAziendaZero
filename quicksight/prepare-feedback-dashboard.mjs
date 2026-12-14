@@ -28,9 +28,12 @@ function collect(left, right, key = '') {
   }
 }
 collect(before, dashboard.Definition);
-// ID introdotti con la nuova serie mensile, che non hanno corrispondenza nella vecchia dashboard.
-idMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
-hierarchyMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
+// Alcune versioni precedenti hanno prefissato il campo della serie mensile;
+// le dashboard correnti lo conservano senza prefisso. Seguiamo la versione letta.
+if (JSON.stringify(dashboard.Definition).includes(`"${prefix}st-title-types-atto-data-mese"`)) {
+  idMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
+  hierarchyMap.set('st-title-types-atto-data-mese', `${prefix}st-title-types-atto-data-mese`);
+}
 const previousTextBoxes = new Set(before.Sheets.flatMap(s => (s.TextBoxes || []).map(x => x.SheetTextBoxId)));
 for (const sheet of updated.Sheets) for (const box of sheet.TextBoxes || []) {
   if (!previousTextBoxes.has(box.SheetTextBoxId))

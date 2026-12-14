@@ -5,7 +5,7 @@ import { dashboardSheetId, selectDashboardSheet } from './sheet-navigation.js';
 const labels = {
   'control-tower': 'Control Tower',
   strutture: 'Strutture e titoli',
-  mezzi: 'Mezzi e provvedimenti',
+  mezzi: 'Trasporto e Soccorso',
   autorizzazione: 'Autorizzazione',
   accreditamento: 'Accreditamento',
   visite: 'Visite e valutatori',
@@ -15,7 +15,7 @@ const quicksightOnly = document.body.dataset.variant === 'quicksight-only';
 const quicksightMetadata = {
   'control-tower': { title: 'Direzionale e Control Tower', subtitle: 'Stato dei procedimenti, tempi, rischio SLA e priorità operative' },
   strutture: { title: 'Strutture, UdO, Titoli e Scadenze', subtitle: 'Soggetti, sedi e unità di offerta del territorio' },
-  mezzi: { title: 'Parco Mezzi e Provvedimenti', subtitle: 'Tipologie, chilometraggio e titoli collegati ai mezzi' },
+  mezzi: { title: 'Trasporto e Soccorso', subtitle: 'Mezzi, chilometraggio e provvedimenti collegati' },
   autorizzazione: { title: 'Autorizzazione all’Esercizio', subtitle: 'Istruttorie, fasi, sospensioni e tempi del procedimento' },
   accreditamento: { title: 'Accreditamento, Pareri e Rinnovi', subtitle: 'Domande, rinnovi, pareri pendenti e avanzamento' },
   visite: { title: 'Visite, Valutatori, NC e Prescrizioni', subtitle: 'Pianificazione visite, capacità valutatori ed esiti di verifica' },
@@ -24,7 +24,7 @@ const quicksightMetadata = {
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
   strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe QuickSight mostrano le sedi per provincia e per ULSS. Seleziona una provincia dal controllo del foglio o clicca un punto della mappa per filtrare i visual territoriali.', mark: '⌖' },
-  mezzi: { code: 'Parco mezzi', cue: 'Dotazione e titoli', summary: 'La composizione del parco e la distribuzione dei chilometri aiutano a leggere stato, anzianità e provvedimenti.', mark: '◉' },
+  mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei controlli QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
   visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
@@ -367,13 +367,46 @@ async function render() {
   } catch (error) { state.embedLoading = false; main.innerHTML = `<div class="error-message">Impossibile caricare il cruscotto: ${escapeHtml(error.message || 'ricarica la pagina e riprova.')}</div>`; }
 }
 
+const sidebar = document.getElementById('sidebar');
+const menuButton = document.getElementById('menuButton');
+const mobileMenu = window.matchMedia('(max-width: 760px)');
+const sidebarKey = 'azienda-zero-sidebar-collapsed';
+let sidebarCollapsed = false;
+try { sidebarCollapsed = localStorage.getItem(sidebarKey) === 'true'; } catch { /* Storage non disponibile. */ }
+function syncSidebar() {
+  document.body.classList.toggle('sidebar-collapsed', sidebarCollapsed && !mobileMenu.matches);
+  const expanded = mobileMenu.matches ? sidebar.classList.contains('open') : !sidebarCollapsed;
+  menuButton.setAttribute('aria-expanded', String(expanded));
+  menuButton.setAttribute('aria-label', expanded ? 'Nascondi menu' : 'Mostra menu');
+  menuButton.title = expanded ? 'Nascondi menu' : 'Mostra menu';
+  sidebar.inert = !expanded;
+  window.setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+}
+syncSidebar();
+mobileMenu.addEventListener('change', () => { sidebar.classList.remove('open'); syncSidebar(); });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileMenu.matches && sidebar.classList.contains('open')) {
+    sidebar.classList.remove('open'); syncSidebar(); menuButton.focus();
+  }
+});
 document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
-  document.getElementById('sidebar').classList.remove('open');
+  sidebar.classList.remove('open');
+  syncSidebar();
   if (state.mode === 'quicksight' && state.embedLoading) { state.pendingView = button.dataset.view; return; }
   state.view = button.dataset.view; state.search = ''; state.type = '';
   render(); window.scrollTo(0, 0);
 }));
-document.getElementById('menuButton').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+menuButton.onclick = () => {
+  if (mobileMenu.matches) sidebar.classList.toggle('open');
+  else {
+    sidebarCollapsed = !sidebarCollapsed;
+    try { localStorage.setItem(sidebarKey, String(sidebarCollapsed)); } catch { /* Storage non disponibile. */ }
+  }
+  syncSidebar();
+};
+document.getElementById('sidebarClose').onclick = () => {
+  sidebar.classList.remove('open'); syncSidebar(); menuButton.focus();
+};
 document.getElementById('closeDialog').onclick = () => dialog.close();
 state.bootstrap = await getJson('/api/bootstrap');
 render();

@@ -15,6 +15,7 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="identity"><div class="monogram" aria-hidden="true">AZ</div><div><strong>Azienda Zero</strong><span>Governance Accreditamenti</span></div></div>
+      <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Chiudi menu" title="Chiudi menu">×</button>
       <div class="sidebar-section">Cruscotti</div>
       <nav class="main-nav" aria-label="Cruscotti BI">
         <button data-view="control-tower" class="nav-item active"><span class="nav-icon">◫</span><span>Control Tower</span></button>
@@ -31,7 +32,7 @@
       <div class="sidebar-footer"><span class="demo-dot"></span><div><strong>Ambiente dimostrativo</strong><span>Dati sintetici · nessun dato reale</span></div></div>
     </aside>
     <div class="main-area">
-      <header class="topbar"><button class="menu-button" id="menuButton" aria-label="Apri menu">☰</button><span class="topbar-label">Governance / Business Intelligence</span><div class="topbar-right"><span class="environment-pill">DEMO</span><span class="user-avatar" title="Profilo dimostrativo">AZ</span></div></header>
+      <header class="topbar"><button class="menu-button" id="menuButton" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Nascondi menu" title="Nascondi menu"><span aria-hidden="true">☰</span></button><span class="topbar-label">Governance / Business Intelligence</span><div class="topbar-right"><span class="environment-pill">DEMO</span><span class="user-avatar" title="Profilo dimostrativo">AZ</span></div></header>
       <main id="main" aria-live="polite"><div class="loading">Caricamento della demo BI…</div></main>
     </div>
   </div>
