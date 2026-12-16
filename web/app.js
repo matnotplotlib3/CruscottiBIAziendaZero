@@ -24,7 +24,7 @@ const quicksightMetadata = {
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
   strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'La mappa di sinistra colora le province in base al numero di sedi: selezionane una per vedere i punti delle singole sedi nello stesso riquadro. Il controllo Provincia riporta a TUTTE; la mappa di destra conserva la suddivisione per ULSS.', mark: '⌖' },
-  mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei controlli QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
+  mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei filtri QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
   visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
@@ -191,14 +191,14 @@ function embedGuidance(view) {
   const editorial = quicksightEditorial[view];
   const guidance = view === 'workspace'
     ? 'Seleziona un profilo nei controlli del foglio. Tutti i profili sintetici restano consultabili in questa demo.'
-    : `Usa i controlli nativi QuickSight per scegliere il periodo e gli altri filtri. ${editorial.cue}.`;
+    : `Scegli periodo e criteri nei filtri QuickSight qui sotto. ${editorial.cue}.`;
   const referenceAt = quicksightOnly ? state.bootstrap.quicksight?.compactUpdatedAt : state.bootstrap.freshness?.referenceAt;
   const geographyAt = state.bootstrap.freshness?.geographyAt;
   const freshness = quicksightOnly && referenceAt ? `Pacchetto dati ${formatDisplayDate(referenceAt)} · origine mista`
     : view === 'strutture' && geographyAt
     ? `Geografia ${formatDisplayDate(geographyAt)} · base ${formatDisplayDate(referenceAt)}`
     : referenceAt ? `Riferimento campione ${formatDisplayDate(referenceAt)}` : 'Data del campione non disponibile';
-  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri QuickSight'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><button id="resetQuickSight" class="filter-reset" type="button" title="Ripristina filtri e selezioni QuickSight"><span aria-hidden="true">↺</span> Reimposta</button><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
+  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><button id="resetQuickSight" class="filter-reset" type="button" title="Ripristina filtri e selezioni QuickSight"><span aria-hidden="true">↺</span> Reimposta</button><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
 }
 
 function bindQuickSightReset() {
