@@ -141,6 +141,19 @@ function patch(definition, prefix = '') {
     };
   };
   const elements = grid.Elements.map(toFreeForm);
+  const kpiIds = new Set(['st-subjects', 'st-sites', 'st-udo', 'st-titles'].map(id => `${prefix}${id}`));
+  for (const element of elements) {
+    if (kpiIds.has(element.ElementId)) element.Height = '180px';
+    else if (parseInt(element.YAxisLocation, 10) >= 246) {
+      element.YAxisLocation = `${parseInt(element.YAxisLocation, 10) + 42}px`;
+    }
+  }
+  for (const item of sheet.Visuals) {
+    if (!kpiIds.has(item.KPIVisual?.VisualId)) continue;
+    const configuration = item.KPIVisual.ChartConfiguration;
+    configuration.Interactions = { ...configuration.Interactions,
+      VisualMenuOption: { AvailabilityStatus: 'DISABLED' } };
+  }
   const areaElement = elements.find(item => item.ElementId === provinceId);
   const pointElement = { ...clone(areaElement), ElementId: pointsId };
   const selected = "${ProvinciaFocus}<>'TUTTE'";
