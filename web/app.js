@@ -23,7 +23,7 @@ const quicksightMetadata = {
 };
 const quicksightEditorial = {
   'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
-  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'Le due mappe QuickSight mostrano le sedi per provincia e per ULSS. Seleziona una provincia dal controllo del foglio o clicca un punto della mappa per filtrare i visual territoriali.', mark: '⌖' },
+  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'La mappa di sinistra colora le province in base al numero di sedi: selezionane una per vedere i punti delle singole sedi nello stesso riquadro. Il controllo Provincia riporta a TUTTE; la mappa di destra conserva la suddivisione per ULSS.', mark: '⌖' },
   mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei controlli QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
   accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
