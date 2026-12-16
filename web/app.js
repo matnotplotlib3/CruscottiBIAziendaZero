@@ -22,7 +22,7 @@ const quicksightMetadata = {
   workspace: { title: 'La mia scrivania', subtitle: 'Attività e scadenze del profilo sintetico selezionato' }
 };
 const quicksightEditorial = {
-  'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il dettaglio delle pratiche resta consultabile sotto i grafici.', mark: '◎' },
+  'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il registro delle pratiche è nel foglio Dettaglio.', mark: '◎' },
   strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'La mappa di sinistra colora le province in base al numero di sedi: selezionane una per vedere i punti delle singole sedi nello stesso riquadro. Il controllo Provincia riporta a TUTTE; la mappa di destra conserva la suddivisione per ULSS.', mark: '⌖' },
   mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei filtri QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
   autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
@@ -31,7 +31,7 @@ const quicksightEditorial = {
   workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
 };
 const colors = ulssColors;
-const state = { view: 'control-tower', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, embedFinishing: false, forceMultiSheet: false, pendingView: null, renderId: 0 };
+const state = { view: 'control-tower', detail: false, mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedLoading: false, embedLoaded: false, embedFinishing: false, forceMultiSheet: false, pendingView: null, renderId: 0 };
 const main = document.getElementById('main');
 const dialog = document.getElementById('detailDialog');
 
@@ -121,7 +121,10 @@ function pageHeader(data) {
   const modeSwitch = quicksightOnly ? '' : `<div class="head-actions"><div class="mode-switch" role="group" aria-label="Modalità di visualizzazione"><button id="previewMode" class="${state.mode === 'preview' ? 'selected' : ''}" aria-pressed="${state.mode === 'preview'}">Dati demo</button><button id="quickMode" class="${state.mode === 'quicksight' ? 'selected' : ''}" aria-pressed="${state.mode === 'quicksight'}">QuickSight${configured ? '' : ' · da collegare'}</button></div></div>`;
   if (quicksightOnly) {
     const editorial = quicksightEditorial[state.view];
-    return `<div id="pageHeader" class="editorial-head"><div class="editorial-copy"><span class="editorial-code">${escapeHtml(editorial.code)}</span><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(editorial.summary)}</p></div><div class="editorial-signature" aria-hidden="true"><span>${escapeHtml(editorial.mark)}</span><small>${escapeHtml(editorial.cue)}</small></div></div>`;
+    const description = state.detail
+      ? 'Approfondimenti e registro dati. Usa Sintesi per tornare alla visione d’insieme.'
+      : editorial.summary;
+    return `<div id="pageHeader"><div class="editorial-head"><div class="editorial-copy"><span class="editorial-code">${escapeHtml(editorial.code)}</span><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(description)}</p></div><div class="editorial-signature" aria-hidden="true"><span>${escapeHtml(editorial.mark)}</span><small>${escapeHtml(editorial.cue)}</small></div></div><nav class="section-tabs" aria-label="Livello di lettura del cruscotto"><button type="button" data-sheet-view="summary" class="${state.detail ? '' : 'active'}" aria-pressed="${!state.detail}">Sintesi</button><button type="button" data-sheet-view="detail" class="${state.detail ? 'active' : ''}" aria-pressed="${state.detail}">Dettaglio</button></nav></div>`;
   }
   return `<div id="pageHeader"><div class="eyebrow">Governance degli accreditamenti / ${escapeHtml(labels[state.view])}</div><div class="page-head"><div><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(data.subtitle)}</p></div>${modeSwitch}</div></div>`;
 }
@@ -201,6 +204,24 @@ function embedGuidance(view) {
   return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><button id="resetQuickSight" class="filter-reset" type="button" title="Ripristina filtri e selezioni QuickSight"><span aria-hidden="true">↺</span> Reimposta</button><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
 }
 
+function quicksightSheetId(view) {
+  const base = state.bootstrap.quicksight.sheets[view];
+  return quicksightOnly && state.detail ? `${base}-detail` : base;
+}
+
+function bindSheetTabs() {
+  if (!quicksightOnly) return;
+  document.querySelectorAll('[data-sheet-view]').forEach(button => {
+    button.onclick = () => {
+      const detail = button.dataset.sheetView === 'detail';
+      if (state.embedLoading || state.detail === detail) return;
+      state.detail = detail;
+      render();
+      window.scrollTo(0, 0);
+    };
+  });
+}
+
 function bindQuickSightReset() {
   const button = document.getElementById('resetQuickSight');
   if (!button) return;
@@ -212,7 +233,7 @@ function bindQuickSightReset() {
       if (String(result?.status || '').toUpperCase() === 'ERROR') {
         throw new Error(result?.message?.errorCode || result?.errorCode || 'QuickSight ha rifiutato il ripristino.');
       }
-      await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[state.view],
+      await selectDashboardSheet(state.embedExperience, quicksightSheetId(state.view),
         { dashboardId: state.bootstrap.quicksight.dashboardIds[state.view] });
     } catch (error) {
       const message = document.getElementById('embedMessage');
@@ -225,8 +246,9 @@ function flushPendingView() {
   if (state.embedLoading || !state.pendingView) return;
   const nextView = state.pendingView;
   state.pendingView = null;
-  if (nextView === state.view) return;
+  if (nextView === state.view && !state.detail) return;
   state.view = nextView;
+  state.detail = false;
   state.search = '';
   state.type = '';
   render();
@@ -247,7 +269,7 @@ async function finishEmbedLoad() {
   if (!experience || state.embedFinishing) return;
   state.embedFinishing = true;
   try {
-    await selectDashboardSheet(experience, state.bootstrap.quicksight.sheets[state.view], { dashboardId: state.bootstrap.quicksight.dashboardIds[state.view] });
+    await selectDashboardSheet(experience, quicksightSheetId(state.view), { dashboardId: state.bootstrap.quicksight.dashboardIds[state.view] });
   } catch (error) {
     if (state.embedExperience !== experience) return;
     if (!state.forceMultiSheet) {
@@ -314,13 +336,14 @@ async function render() {
     state.data = data;
     if (reuseEmbed) {
       document.getElementById('pageHeader').outerHTML = pageHeader(state.data);
+      bindSheetTabs();
       document.querySelector('.embed-guidance').innerHTML = embedGuidance(view);
       bindQuickSightReset();
       document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
       bindModeButtons();
       state.embedLoading = true;
       try {
-        await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[view], { dashboardId: state.bootstrap.quicksight.dashboardIds[view] });
+        await selectDashboardSheet(state.embedExperience, quicksightSheetId(view), { dashboardId: state.bootstrap.quicksight.dashboardIds[view] });
       } catch (error) {
         state.embedLoading = false;
         state.embedExperience = null;
@@ -333,6 +356,7 @@ async function render() {
       return;
     }
     main.innerHTML = state.mode === 'preview' ? previewPage(state.data) : quicksightPage(state.data);
+    bindSheetTabs();
     document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
     bindModeButtons();
     if (state.mode === 'preview') {
@@ -360,7 +384,7 @@ async function render() {
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
-          { locale: 'it-IT', sheetOptions: { initialSheetId: dashboardSheetId(state.bootstrap.quicksight.dashboardIds[view], state.bootstrap.quicksight.sheets[view]), singleSheet: !state.forceMultiSheet }, toolbarOptions: { export: true, reset: true, undoRedo: true },
+          { locale: 'it-IT', sheetOptions: { initialSheetId: dashboardSheetId(state.bootstrap.quicksight.dashboardIds[view], quicksightSheetId(view)), singleSheet: !state.forceMultiSheet }, toolbarOptions: { export: true, reset: true, undoRedo: true },
             themeOptions: { themeOverride: quicksightTheme },
             onMessage: event => {
               if (event.eventName === 'CONTENT_LOADED' && !state.embedLoaded) {
@@ -415,7 +439,7 @@ document.querySelectorAll('.nav-item').forEach(button => button.addEventListener
   sidebar.classList.remove('open');
   syncSidebar();
   if (state.mode === 'quicksight' && state.embedLoading) { state.pendingView = button.dataset.view; return; }
-  state.view = button.dataset.view; state.search = ''; state.type = '';
+  state.view = button.dataset.view; state.detail = false; state.search = ''; state.type = '';
   render(); window.scrollTo(0, 0);
 }));
 menuButton.onclick = () => {

@@ -46,13 +46,16 @@ function requestFile(name, value) {
 }
 
 const sorted = values => [...values].sort();
+const dashboardPrefix = `${dashboardId}_`;
+const localId = value => typeof value === 'string' && value.startsWith(dashboardPrefix)
+  ? value.slice(dashboardPrefix.length) : value;
 function signature(definition) {
   return {
     datasets: sorted(definition.DataSetIdentifierDeclarations.map(item => `${item.Identifier}|${item.DataSetArn}`)),
-    sheets: sorted(definition.Sheets.map(item => item.SheetId)),
+    sheets: sorted(definition.Sheets.map(item => localId(item.SheetId))),
     visuals: sorted(definition.Sheets.flatMap(sheet => sheet.Visuals.map(item => {
       const [type, visual] = Object.entries(item)[0];
-      return `${sheet.SheetId}|${type}|${visual.VisualId}`;
+      return `${localId(sheet.SheetId)}|${type}|${localId(visual.VisualId)}`;
     }))),
     filters: sorted((definition.FilterGroups || []).map(item => item.FilterGroupId)),
     parameters: sorted((definition.ParameterDeclarations || []).map(item => Object.values(item)[0].Name))
@@ -74,8 +77,10 @@ function firstDifferences(left, right, base = 'Definition', findings = []) {
 
 function normalized(definition) {
   if (Array.isArray(definition)) return definition.map(normalized);
+  if (typeof definition === 'string') return localId(definition);
   if (!definition || typeof definition !== 'object') return definition;
   return Object.fromEntries(Object.entries(definition)
+    .filter(([key]) => key !== 'HierarchyId')
     .filter(([key, value]) => !(key === 'DrillDownFilters' && Array.isArray(value) && value.length === 0))
     .filter(([key, value]) => !(key === 'TitleOptions' && value?.Visibility === 'VISIBLE' &&
       Object.keys(value).length === 2 &&
@@ -109,6 +114,8 @@ if (!allowStructureChange) {
 }
 console.log(`Analisi ${analysisId}: ${analysisSignature.datasets.length} dataset, ${analysisSignature.sheets.length} fogli, ${analysisSignature.visuals.length} visual.`);
 console.log(`Dashboard ${dashboardId}: versione pubblicata ${publishedVersion}.`);
+const currentDifferences = firstDifferences(normalized(analysis.Definition), normalized(current.Definition));
+if (currentDifferences.length) console.log(`Differenze di contenuto analisi/dashboard: ${currentDifferences.join('; ')}`);
 if (!publish) {
   console.log('Anteprima riuscita. Esegui con --publish per aggiornare la dashboard dalla definizione corrente dell’analisi.');
   process.exit(0);
