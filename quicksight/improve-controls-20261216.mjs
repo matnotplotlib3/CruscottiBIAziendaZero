@@ -18,7 +18,7 @@ const transportDataset = 'vw_bi_mezzi_anagrafica.csv';
 const slaCalc = 'Pratiche aperte con SLA entro soglia';
 const slaExpression = "ifelse({data_avvio} >= ${DataInizio} AND {data_avvio} < ${DataFine} AND {Pratica aperta}=1 AND dateDiff(truncDate('DD',now()),truncDate('DD',{data_scadenza_sla}),'DD') >= 0 AND dateDiff(truncDate('DD',now()),truncDate('DD',{data_scadenza_sla}),'DD') <= ${SlaGiorni},1,0)";
 const kmCalc = 'Mezzo entro chilometri selezionati';
-const kmExpression = 'ifelse(isNull({km}) OR {km} <= ${KmMassimi},1,0)';
+const kmExpression = 'ifelse(${KmMassimi}=400000,1,ifelse(isNull({km}),0,ifelse({km} <= ${KmMassimi},1,0)))';
 
 async function aws(operation, args = []) {
   try {
@@ -109,10 +109,10 @@ function patch(definition, prefix = '') {
     definition.CalculatedFields.push({ DataSetIdentifier: controlTowerDataset,
       Name: slaCalc, Expression: slaExpression });
   }
-  if (!definition.CalculatedFields.some(item => item.Name === kmCalc)) {
-    definition.CalculatedFields.push({ DataSetIdentifier: transportDataset,
-      Name: kmCalc, Expression: kmExpression });
-  }
+  const kmField = definition.CalculatedFields.find(item => item.Name === kmCalc);
+  if (kmField) kmField.Expression = kmExpression;
+  else definition.CalculatedFields.push({ DataSetIdentifier: transportDataset,
+    Name: kmCalc, Expression: kmExpression });
   if (!ct.ParameterControls.some(item => item.Slider?.ParameterControlId === 'ct-sla-days-control')) {
     ct.ParameterControls.push({ Slider: { ParameterControlId: 'ct-sla-days-control',
       SourceParameterName: 'SlaGiorni', Title: 'SLA entro (giorni)',
@@ -199,8 +199,8 @@ const analysisRequest = save('ui-controls-analysis.request.json', { AwsAccountId
 const dashboardRequest = save('ui-controls-dashboard.request.json', { AwsAccountId: account,
   DashboardId: dashboardId, Name: dashboardInfo.Dashboard.Name, Definition: patchedDashboard,
   ThemeArn: dashboardInfo.Dashboard.Version.ThemeArn,
-  VersionDescription: 'Controlli compatti, soglia SLA e chilometri dei mezzi' });
-console.log(`Pronte analisi e dashboard v${version}; 6 barre filtri, soglia SLA, intervallo km.`);
+  VersionDescription: 'Controlli compatti, soglia SLA e chilometri massimi dei mezzi' });
+console.log(`Pronte analisi e dashboard v${version}; 6 barre filtri, soglia SLA, chilometri massimi.`);
 if (!publish) process.exit(0);
 save('ui-controls-before.snapshot.json', { capturedAt: new Date().toISOString(), version, analysis, dashboard });
 await aws('update-analysis', ['--cli-input-json', analysisRequest]);
