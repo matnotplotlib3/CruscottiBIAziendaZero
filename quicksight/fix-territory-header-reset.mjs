@@ -75,7 +75,7 @@ function territory(definition, prefix = '') {
 function corrected(definition, prefix = '') {
   const { header, provinceMap, provinceAction, control, ulssControl, scope, mapElement,
     provinceCalculation, ulssCalculation } = territory(definition, prefix);
-  return header.Height === '90px' && mapElement.YAxisLocation === '340px' &&
+  return header.Height === '112px' && mapElement.YAxisLocation === '352px' &&
     provinceAction.ActionOperations.some(item => item.NavigationOperation) &&
     provinceAction.ActionOperations.some(item => item.SetParametersOperation) &&
     control.DisplayOptions?.SelectAllOptions?.Visibility === 'HIDDEN' &&
@@ -92,14 +92,14 @@ function patch(definition, prefix = '') {
   if (corrected(definition, prefix)) return definition;
 
   if (header.Height === '48px') {
-    header.Height = '90px';
+    header.Height = '112px';
     for (const element of elements.filter(item => item !== header)) {
       const y = parseInt(element.YAxisLocation, 10);
       assert(Number.isInteger(y) && y >= 54, `Posizione inattesa: ${element.ElementId}`);
-      element.YAxisLocation = `${y + 52}px`;
+      element.YAxisLocation = `${y + 64}px`;
     }
   } else {
-    assert.equal(header.Height, '90px', 'Altezza del titolo inattesa');
+    assert.equal(header.Height, '112px', 'Altezza del titolo inattesa');
   }
 
   // QuickSight richiede NavigationOperation prima di SetParametersOperation.
