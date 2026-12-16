@@ -198,7 +198,27 @@ function embedGuidance(view) {
     : view === 'strutture' && geographyAt
     ? `Geografia ${formatDisplayDate(geographyAt)} · base ${formatDisplayDate(referenceAt)}`
     : referenceAt ? `Riferimento campione ${formatDisplayDate(referenceAt)}` : 'Data del campione non disponibile';
-  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri QuickSight'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
+  return `<div class="embed-guidance-copy"><strong>${view === 'workspace' ? 'Profilo dimostrativo' : 'Filtri QuickSight'}</strong><span>${escapeHtml(guidance)}</span></div><div class="embed-utilities"><button id="resetQuickSight" class="filter-reset" type="button" title="Ripristina filtri e selezioni QuickSight"><span aria-hidden="true">↺</span> Reimposta</button><span class="data-freshness">${escapeHtml(freshness)}</span></div>`;
+}
+
+function bindQuickSightReset() {
+  const button = document.getElementById('resetQuickSight');
+  if (!button) return;
+  button.onclick = async () => {
+    if (!state.embedExperience || state.embedLoading) return;
+    button.disabled = true;
+    try {
+      const result = await state.embedExperience.reset();
+      if (String(result?.status || '').toUpperCase() === 'ERROR') {
+        throw new Error(result?.message?.errorCode || result?.errorCode || 'QuickSight ha rifiutato il ripristino.');
+      }
+      await selectDashboardSheet(state.embedExperience, state.bootstrap.quicksight.sheets[state.view],
+        { dashboardId: state.bootstrap.quicksight.dashboardIds[state.view] });
+    } catch (error) {
+      const message = document.getElementById('embedMessage');
+      if (message) message.textContent = `Impossibile reimpostare i filtri QuickSight: ${error.message}`;
+    } finally { button.disabled = false; }
+  };
 }
 
 function flushPendingView() {
@@ -295,6 +315,7 @@ async function render() {
     if (reuseEmbed) {
       document.getElementById('pageHeader').outerHTML = pageHeader(state.data);
       document.querySelector('.embed-guidance').innerHTML = embedGuidance(view);
+      bindQuickSightReset();
       document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
       bindModeButtons();
       state.embedLoading = true;
@@ -335,6 +356,7 @@ async function render() {
         if (!window.QuickSightEmbedding?.createEmbeddingContext) throw new Error('Client QuickSight non disponibile.');
         const guidance = embedGuidance(view);
         document.getElementById('quickPanel').innerHTML = `<div class="embed-guidance">${guidance}</div><div id="embedContainer" class="embed-container" aria-label="Dashboard QuickSight"></div><div id="embedMessage" class="embed-message" role="status"></div>`;
+        bindQuickSightReset();
         state.embedContext ||= await window.QuickSightEmbedding.createEmbeddingContext();
         state.embedExperience = await state.embedContext.embedDashboard(
           { url: result.url, container: '#embedContainer', width: '100%', height: '1050px', withIframePlaceholder: true },
