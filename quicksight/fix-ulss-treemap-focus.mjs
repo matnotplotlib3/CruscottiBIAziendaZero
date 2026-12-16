@@ -1,5 +1,6 @@
-// Mantiene tutte le ULSS nella treemap territoriale e distingue la selezione
-// tramite colore. Senza --publish prepara soltanto le richieste AWS.
+// Mantiene tutte le ULSS nella treemap territoriale, conservando la scala
+// cromatica leggibile quando sono tutte selezionate. Senza --publish prepara
+// soltanto le richieste AWS.
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -42,11 +43,11 @@ function save(name, value) {
   return `file://${file}`;
 }
 
-const focusExpression = "ifelse(isNull(${UlssFocus}) OR ${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)";
-const subtitle = 'Tutte le ULSS del Veneto · dimensione = numero sedi · colore = selezione';
+const focusExpression = "ifelse(isNull(${UlssFocus}) OR ${UlssFocus}='TUTTE',1,ifelse({ulss_nome}=${UlssFocus},100000,1))";
+const subtitle = 'Dimensione e colore = numero di sedi · la ULSS selezionata risalta';
 const colors = {
-  Colors: [{ Color: '#DEE7E9' }, { Color: '#48BDB1' }],
-  ColorFillType: 'DISCRETE'
+  Colors: [{ Color: '#F0F063' }, { Color: '#F7E65A' }, { Color: '#E0791C' }],
+  ColorFillType: 'GRADIENT'
 };
 
 function territory(definition, prefix = '') {
@@ -75,9 +76,9 @@ function corrected(definition, prefix = '') {
   const { treemap, colorField, calculation, provinceScope } = territory(definition, prefix);
   return !provinceScope.VisualIds.includes(treemap.VisualId) &&
     calculation.Expression === focusExpression &&
-    colorField.AggregationFunction?.SimpleNumericalAggregation === 'MAX' &&
+    colorField.AggregationFunction?.SimpleNumericalAggregation === 'SUM' &&
     treemap.Subtitle?.FormatText?.PlainText === subtitle &&
-    treemap.ChartConfiguration.ColorLabelOptions?.AxisLabelOptions?.[0]?.CustomLabel === 'ULSS selezionata' &&
+    treemap.ChartConfiguration.ColorLabelOptions?.AxisLabelOptions?.[0]?.CustomLabel === 'Numero sedi / ULSS evidenziata' &&
     JSON.stringify(treemap.ChartConfiguration.ColorScale) === JSON.stringify(colors);
 }
 
@@ -87,9 +88,9 @@ function patch(definition, prefix = '') {
   if (corrected(definition, prefix)) return definition;
   provinceScope.VisualIds = provinceScope.VisualIds.filter(id => id !== treemap.VisualId);
   calculation.Expression = focusExpression;
-  colorField.AggregationFunction = { SimpleNumericalAggregation: 'MAX' };
+  colorField.AggregationFunction = { SimpleNumericalAggregation: 'SUM' };
   treemap.ChartConfiguration.ColorScale = structuredClone(colors);
-  treemap.ChartConfiguration.ColorLabelOptions.AxisLabelOptions[0].CustomLabel = 'ULSS selezionata';
+  treemap.ChartConfiguration.ColorLabelOptions.AxisLabelOptions[0].CustomLabel = 'Numero sedi / ULSS evidenziata';
   treemap.Subtitle = { Visibility: 'VISIBLE', FormatText: { PlainText: subtitle } };
   assert(corrected(definition, prefix), 'Treemap ULSS non corretta');
   assert.deepEqual(definition.Sheets.filter(item => item.SheetId !== sheet.SheetId),
