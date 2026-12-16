@@ -114,9 +114,26 @@ function kpi(visualId, title, ds, field, aggregate, subtitle, trendDate) {
     wells = { Values: [calculatedMeasure(current, 'current')], TargetValues: [calculatedMeasure(previous, 'previous')] };
     comparisonKpis.add(visualId);
   }
+  const evaluatorKpi = visualId === 'vi-evaluators';
+  const kpiOptions = {
+    PrimaryValueFontConfiguration: {
+      FontSize: evaluatorKpi ? { Relative: 'EXTRA_LARGE' } : { Absolute: '30px' }
+    }
+  };
+  if (comparison) {
+    Object.assign(kpiOptions, {
+      PrimaryValueDisplayType: 'ACTUAL',
+      Comparison: { ComparisonMethod: 'PERCENT_DIFFERENCE' },
+      SecondaryValue: { Visibility: 'VISIBLE' },
+      VisualLayoutOptions: { StandardLayout: { Type: 'VERTICAL' } }
+    });
+  } else if (evaluatorKpi) {
+    kpiOptions.PrimaryValueDisplayType = 'ACTUAL';
+    kpiOptions.VisualLayoutOptions = { StandardLayout: { Type: 'VERTICAL' } };
+  }
   const chart = {
     FieldWells: wells,
-    KPIOptions: { PrimaryValueFontConfiguration: { FontSize: { Absolute: '30px' } }, ...(comparison ? { PrimaryValueDisplayType: 'ACTUAL', Comparison: { ComparisonMethod: 'PERCENT_DIFFERENCE' }, SecondaryValue: { Visibility: 'VISIBLE' }, VisualLayoutOptions: { StandardLayout: { Type: 'VERTICAL' } } } : {}) }
+    KPIOptions: kpiOptions
   };
   return { KPIVisual: { VisualId: visualId, Title: caption(title), Subtitle: caption(subtitle), ChartConfiguration: chart } };
 }
@@ -158,7 +175,7 @@ function radar(visualId, title, ds, category, color, value) {
 }
 function funnel(visualId, title, ds, category, value) {
   return visual('FunnelChartVisual', visualId, title, { FunnelChartAggregatedFieldWells: { Category: [dim(ds, category, visualId, 'DAY', true)], Values: [val(ds, value, visualId, 'DISTINCT_COUNT')] } },
-    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'INSIDE', LabelColor: '#FFFFFF', LabelFontConfiguration: { FontSize: { Absolute: '11px' } } } });
+    { DataLabelOptions: { Visibility: 'VISIBLE', CategoryLabelVisibility: 'VISIBLE', MeasureLabelVisibility: 'VISIBLE', MeasureDataLabelStyle: 'VALUE_AND_PERCENTAGE_BY_PREVIOUS_STAGE', Position: 'INSIDE', LabelColor: '#FFFFFF', LabelFontConfiguration: { FontSize: { Absolute: '16px' } } } });
 }
 function treemap(visualId, title, ds, group, value, aggregate = 'COUNT', focusColor = false) {
   const colorField = focusColor ? 'Intensità ULSS' : value;
