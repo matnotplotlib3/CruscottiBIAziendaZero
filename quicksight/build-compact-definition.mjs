@@ -42,11 +42,11 @@ const definition = {
     { DataSetIdentifier: dataset.events, Name: 'Fase ordinata', Expression: "ifelse({ordine_fase}=1,'Protocollo',{ordine_fase}=2,'Verifica formale',{ordine_fase}=3,'Istruttoria',{ordine_fase}=4,'Integrazioni',{ordine_fase}=5,'Valutazione',{ordine_fase}=6,'Pianif. visita',{ordine_fase}=7,'Visita','Parere')" },
     { DataSetIdentifier: dataset.sites, Name: 'Coordinate valide', Expression: 'ifelse({sede_id}=4671 AND {longitudine}<10,0,1)' },
     { DataSetIdentifier: dataset.sites, Name: 'ULSS breve', Expression: "ifelse({ulss_id}=1,'ULSS 1',{ulss_id}=2,'ULSS 2',{ulss_id}=3,'ULSS 3',{ulss_id}=4,'ULSS 4',{ulss_id}=5,'ULSS 5',{ulss_id}=6,'ULSS 6',{ulss_id}=7,'ULSS 7',{ulss_id}=8,'ULSS 8',{ulss_id}=9,'ULSS 9','Non assegnata')" },
-    { DataSetIdentifier: dataset.sites, Name: 'ULSS visibile', Expression: "ifelse(${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)" },
+    { DataSetIdentifier: dataset.sites, Name: 'ULSS visibile', Expression: "ifelse(isNull(${UlssFocus}) OR ${UlssFocus}='TUTTE' OR {ulss_nome}=${UlssFocus},1,0)" },
     { DataSetIdentifier: dataset.sites, Name: 'Intensità ULSS', Expression: "ifelse(${UlssFocus}='TUTTE',1,ifelse({ulss_nome}=${UlssFocus},100000,1))" },
     { DataSetIdentifier: dataset.requests, Name: 'Richiesta con integrazione', Expression: "ifelse({flag_integrazione_aperta}='true',{richiesta_id},NULL)" },
     { DataSetIdentifier: dataset.vehicles, Name: 'Mezzo attivo', Expression: "ifelse({mezzo_stato_descrizione}='Attivo',1,0)" },
-    { DataSetIdentifier: dataset.sites, Name: 'Provincia visibile', Expression: "ifelse(${ProvinciaFocus}='TUTTE' OR {provincia_mappa}=${ProvinciaFocus},1,0)" }
+    { DataSetIdentifier: dataset.sites, Name: 'Provincia visibile', Expression: "ifelse(isNull(${ProvinciaFocus}) OR ${ProvinciaFocus}='TUTTE' OR {provincia_mappa}=${ProvinciaFocus},1,0)" }
   ],
   Sheets: [], FilterGroups: []
 };
@@ -314,9 +314,9 @@ definition.FilterGroups.push({ FilterGroupId: 'st-valid-map-coordinates', CrossD
 definition.FilterGroups.push({ FilterGroupId: 'st-province-focus', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-province-focus-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'Provincia visibile' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: siteVisuals }] } } });
 const sitesSheet = definition.Sheets.find(item => item.SheetId === 'az-strutture');
 sitesSheet.CustomActionDefaults = { highlightOperation: { Trigger: 'DATA_POINT_HOVER' } };
-sitesSheet.ParameterControls = [{ Dropdown: { ParameterControlId: 'st-province-parameter-control', SourceParameterName: 'ProvinciaFocus', Title: 'Provincia', Type: 'SINGLE_SELECT', SelectableValues: { Values: ['TUTTE', 'Belluno', 'Padova', 'Rovigo', 'Treviso', 'Venezia', 'Vicenza', 'Verona'] } } }];
+sitesSheet.ParameterControls = [{ Dropdown: { ParameterControlId: 'st-province-parameter-control', SourceParameterName: 'ProvinciaFocus', Title: 'Provincia', Type: 'SINGLE_SELECT', DisplayOptions: { SelectAllOptions: { Visibility: 'HIDDEN' } }, SelectableValues: { Values: ['TUTTE', 'Belluno', 'Padova', 'Rovigo', 'Treviso', 'Venezia', 'Vicenza', 'Verona'] } } }];
 layoutControls(sitesSheet);
-sitesSheet.ParameterControls.push({ Dropdown: { ParameterControlId: 'st-ulss-parameter-control', SourceParameterName: 'UlssFocus', Title: 'ULSS da evidenziare', Type: 'SINGLE_SELECT', SelectableValues: { Values: ['TUTTE','Az ULSS 1 Dolomiti','Az ULSS 2 Marca trevigiana','Az ULSS 3 Serenissima','Az ULSS 4 Veneto Orientale','Az ULSS 5 Polesana','Az ULSS 6 Euganea','Az ULSS 7 Pedemontana','Az ULSS 8 Berica','Az ULSS 9 Scaligera'] } } });
+sitesSheet.ParameterControls.push({ Dropdown: { ParameterControlId: 'st-ulss-parameter-control', SourceParameterName: 'UlssFocus', Title: 'ULSS da evidenziare', Type: 'SINGLE_SELECT', DisplayOptions: { SelectAllOptions: { Visibility: 'HIDDEN' } }, SelectableValues: { Values: ['TUTTE','Az ULSS 1 Dolomiti','Az ULSS 2 Marca trevigiana','Az ULSS 3 Serenissima','Az ULSS 4 Veneto Orientale','Az ULSS 5 Polesana','Az ULSS 6 Euganea','Az ULSS 7 Pedemontana','Az ULSS 8 Berica','Az ULSS 9 Scaligera'] } } });
 definition.FilterGroups.push({ FilterGroupId: 'st-ulss-focus', CrossDataset: 'SINGLE_DATASET', Status: 'ENABLED', Filters: [{ NumericEqualityFilter: { FilterId: 'st-ulss-focus-filter', Column: { DataSetIdentifier: dataset.sites, ColumnName: 'ULSS visibile' }, MatchOperator: 'EQUALS', NullOption: 'NON_NULLS_ONLY', Value: 1 } }], ScopeConfiguration: { SelectedSheets: { SheetVisualScopingConfigurations: [{ SheetId: 'az-strutture', Scope: 'SELECTED_VISUALS', VisualIds: siteVisuals.filter(item => item !== 'st-ulss') }] } } });
 layoutControls(sitesSheet);
 
