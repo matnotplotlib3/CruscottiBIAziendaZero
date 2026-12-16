@@ -18,6 +18,11 @@ const thresholdName = 'Rilevazione sopra soglia saturazione';
 const thresholdExpression = 'ifelse({saturazione_percentuale} >= ${SogliaSaturazione},1,0)';
 const thresholdFilter = 'az-visite-vw-bi-valutatori-capacita-mock-csv-periodo-riferimento-period';
 const chartId = 'vi-capacity-threshold';
+const slaExplanation = `<text-box>
+  <inline color="#7b5938" font-size="17px"><b>Prossime scadenze SLA</b></inline>
+  <br/>
+  <inline color="#556a60" font-size="12px">Pratiche aperte, avviate nel periodo selezionato, con SLA tra oggi e il numero di giorni impostato sopra. Le scadenze già trascorse non sono incluse.</inline>
+</text-box>`;
 
 async function aws(operation, args = []) {
   try {
@@ -60,7 +65,7 @@ function complete(definition, prefix = '') {
     ?.ScopeConfiguration?.SelectedSheets?.SheetVisualScopingConfigurations
     ?.find(item => item.SheetId === visits.SheetId);
   return upcoming?.ColumnSpan === 12 && upcoming.RowSpan === 6 &&
-    ct.TextBoxes.some(item => item.SheetTextBoxId === 'ct-sla-explainer') &&
+    ct.TextBoxes.some(item => item.SheetTextBoxId === 'ct-sla-explainer' && item.Content.includes('già trascorse')) &&
     visits.Visuals.some(item => item.HeatMapVisual?.VisualId === `${prefix}${chartId}`) &&
     visits.ParameterControls.some(item => item.Slider?.ParameterControlId === 'vi-saturation-threshold-control') &&
     definition.ParameterDeclarations.some(item => item.IntegerParameterDeclaration?.Name === 'SogliaSaturazione') &&
@@ -81,12 +86,9 @@ function patch(definition, prefix = '') {
   upcoming.ChartConfiguration.KPIOptions.PrimaryValueFontConfiguration = {
     FontSize: { Absolute: '42px' }, FontColor: '#86592F'
   };
-  if (!ct.TextBoxes.some(item => item.SheetTextBoxId === 'ct-sla-explainer')) {
-    ct.TextBoxes.push({ SheetTextBoxId: 'ct-sla-explainer', Content: `<text-box>
-  <inline color="#7b5938" font-size="17px"><b>Prossime scadenze SLA</b></inline>
-  <br/>
-  <inline color="#556a60" font-size="12px">Pratiche aperte, avviate nel periodo selezionato, con SLA tra oggi e il numero di giorni impostato sopra. Le scadenze gia trascorse non sono incluse.</inline>
-</text-box>` });
+  const explainer = ct.TextBoxes.find(item => item.SheetTextBoxId === 'ct-sla-explainer');
+  if (!explainer) {
+    ct.TextBoxes.push({ SheetTextBoxId: 'ct-sla-explainer', Content: slaExplanation });
     ctElements.push({ ElementId: 'ct-sla-explainer', ElementType: 'TEXT_BOX',
       ColumnIndex: 0, ColumnSpan: 24, RowIndex: 7, RowSpan: 6,
       BackgroundStyle: { Visibility: 'VISIBLE', Color: '#FFF7E9' },
@@ -94,7 +96,7 @@ function patch(definition, prefix = '') {
     for (const element of ctElements.filter(item => item.RowIndex >= 10 && item.ElementId !== `${prefix}ct-sla-upcoming`)) {
       element.RowIndex += 3;
     }
-  }
+  } else explainer.Content = slaExplanation;
   Object.assign(upcomingElement, { ColumnIndex: 24, ColumnSpan: 12, RowIndex: 7, RowSpan: 6,
     BackgroundStyle: { Visibility: 'VISIBLE', Color: '#FCE9D6' }, Padding: '16px' });
 
