@@ -41,7 +41,8 @@ const derivedTypes = {
 };
 const customTypes = {
   [datasets.ct]: { 'Pratica inattiva 30 giorni': 'INTEGER' },
-  [datasets.ac]: { 'Giorni risposta parere': 'INTEGER' }
+  [datasets.ac]: { 'Giorni risposta parere': 'INTEGER' },
+  [datasets.nc]: { 'Recidiva della NC': 'STRING' }
 };
 
 async function aws(operation, args = []) {
@@ -184,9 +185,9 @@ const additions = {
       'stato_nc', 'nc_id', ['Gravità', 'Stato non conformità']),
     chart('vi-prescription-status', 'Prescrizioni per stato', datasets.nc, 'stato_prescrizione',
       'prescrizione_id', { catLabel: 'Stato prescrizione', valueLabel: 'Prescrizioni' }),
-    chart('vi-nc-recurrence', 'Recidiva delle non conformità per gravità', datasets.nc,
-      'gravita', 'nc_id', { color: 'flag_recidiva', catLabel: 'Gravità',
-        valueLabel: 'Non conformità', colorLabel: 'Recidiva' }),
+    chart('vi-nc-recurrence', 'Non conformità per gravità e recidiva', datasets.nc,
+      'gravita', 'nc_id', { color: 'Recidiva della NC', catLabel: 'Gravità',
+        valueLabel: 'Numero di non conformità', colorLabel: 'Recidiva' }),
     line('vi-prescription-due', 'Scadenze delle prescrizioni per mese', datasets.nc,
       'data_scadenza_prescrizione', 'prescrizione_id', 'Prescrizioni in scadenza'),
     chart('vi-evaluator-availability', 'Ore disponibili per competenza',
@@ -194,6 +195,14 @@ const additions = {
       { aggregate: 'SUM', catLabel: 'Competenza', valueLabel: 'Ore disponibili' })
   ]
 };
+const recurrence = additions.visite.find(item => item.BarChartVisual?.VisualId === 'vi-nc-recurrence').BarChartVisual;
+const recurrenceColorFieldId = fieldId('vi-nc-recurrence', 'Recidiva della NC', 'dim');
+recurrence.Subtitle = title('Numero di rilievi distinti: recidiva presente o assente');
+recurrence.ChartConfiguration.VisualPalette = { ColorMap: [
+  { Element: { FieldId: recurrenceColorFieldId, FieldValue: 'Non recidiva' }, Color: '#A7D3E4' },
+  { Element: { FieldId: recurrenceColorFieldId, FieldValue: 'Recidiva' }, Color: '#C86B65' }
+] };
+recurrence.ChartConfiguration.Legend.Height = '48px';
 const tableFields = {
   'control-tower': [
     ['responsabile', 'Responsabile'], ['data_ultima_attivita', 'Ultima attività'],
@@ -334,12 +343,38 @@ function addCalculatedFields(view, definition) {
     strutture: [{ ds: datasets.title, name: 'Condizione titolo',
       expression: "ifelse({flag_scaduto} = 'true', 'Scaduto', {flag_in_scadenza_60gg} = 'true', 'Entro 60 giorni', 'Non in scadenza')" }],
     accreditamento: [{ ds: datasets.ac, name: 'Giorni risposta parere',
-      expression: "dateDiff({parere_data_richiesta}, {parere_data_ricezione}, 'DD')" }]
+      expression: "dateDiff({parere_data_richiesta}, {parere_data_ricezione}, 'DD')" }],
+    visite: [{ ds: datasets.nc, name: 'Recidiva della NC',
+      expression: "ifelse({flag_recidiva} = 'true', 'Recidiva', 'Non recidiva')" }]
   };
   definition.CalculatedFields ||= [];
   for (const { ds, name, expression } of formulas[view] || []) {
     if (!definition.CalculatedFields.some(item => item.DataSetIdentifier === ds && item.Name === name))
       definition.CalculatedFields.push({ DataSetIdentifier: ds, Name: name, Expression: expression });
+  }
+}
+function clarifyRecurrence(definition) {
+  const sheet = definition.Sheets.find(item => item.Visuals.some(v => v.BarChartVisual?.VisualId === 'vi-nc-recurrence'));
+  if (!sheet) return;
+  const visual = sheet.Visuals.find(item => item.BarChartVisual?.VisualId === 'vi-nc-recurrence').BarChartVisual;
+  visual.Title = structuredClone(recurrence.Title);
+  visual.Subtitle = structuredClone(recurrence.Subtitle);
+  const chart = visual.ChartConfiguration;
+  chart.FieldWells.BarChartAggregatedFieldWells.Colors =
+    structuredClone(recurrence.ChartConfiguration.FieldWells.BarChartAggregatedFieldWells.Colors);
+  chart.VisualPalette = structuredClone(recurrence.ChartConfiguration.VisualPalette);
+  chart.ColorLabelOptions = structuredClone(recurrence.ChartConfiguration.ColorLabelOptions);
+  chart.ValueLabelOptions = structuredClone(recurrence.ChartConfiguration.ValueLabelOptions);
+  chart.Legend = structuredClone(recurrence.ChartConfiguration.Legend);
+  const elements = sheet.Layouts[0].Configuration.GridLayout?.Elements;
+  const element = elements?.find(item => item.ElementId === 'vi-nc-recurrence');
+  if (element && element.RowSpan < 16) {
+    const formerEnd = element.RowIndex + element.RowSpan;
+    const increase = 16 - element.RowSpan;
+    for (const item of elements) {
+      if (item.RowIndex === element.RowIndex) item.RowSpan += increase;
+      else if (item.RowIndex >= formerEnd) item.RowIndex += increase;
+    }
   }
 }
 async function waitForAnalysis(id) {
@@ -369,9 +404,10 @@ for (const view of paths) {
   const ids = visual.map(item => Object.values(item)[0].VisualId);
   sheet.Visuals.push(...visual);
   if (ids.length) { addLayout(sheet, ids); addFilters(view, definition, sheet, ids); }
+  if (view === 'visite') clarifyRecurrence(definition);
   const columns = addTableFields(view, definition);
   console.log(`${view}: ${ids.length} grafici, ${columns} colonne del Registro da aggiungere`);
-  if (!ids.length && !columns) continue;
+  if (JSON.stringify(definition) === JSON.stringify(live.Definition)) continue;
   save(`before-${view}-content.snapshot.json`, live);
   const request = save(`enrich-${view}-analysis.request.json`, {
     AwsAccountId: config.accountId, AnalysisId: analysisId, Name: live.Name,
