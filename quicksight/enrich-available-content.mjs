@@ -1,5 +1,6 @@
 // Integra i contenuti gia disponibili nei sei fogli di Approfondimento e nei Registri.
 // Anteprima: node quicksight/enrich-available-content.mjs [--view nome]
+// Anteprima da snapshot locale: node quicksight/enrich-available-content.mjs --offline [--view nome]
 // Aggiorna analisi: node quicksight/enrich-available-content.mjs --publish [--view nome]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,8 @@ const schema = new Map(schemas.map(item => [item.name, item]));
 const cli = config.awsCliPath || process.env.AWS_CLI_PATH || 'aws';
 const execute = promisify(execFile);
 const publish = process.argv.includes('--publish');
+const offline = process.argv.includes('--offline');
+if (offline && publish) throw new Error('La modalità offline consente solo di preparare l’anteprima.');
 const viewIndex = process.argv.indexOf('--view');
 const onlyView = viewIndex < 0 ? null : process.argv[viewIndex + 1];
 const names = ['control-tower', 'strutture', 'mezzi', 'autorizzazione', 'accreditamento', 'visite'];
@@ -30,8 +33,15 @@ const datasets = {
   nc: 'vw_bi_non_conformita_prescrizioni_mock.csv'
 };
 const derivedTypes = {
-  [datasets.title]: { scadenza: 'DATETIME', titolo_tipo_descrizione: 'STRING', titolo_id: 'INTEGER' },
+  [datasets.title]: { scadenza: 'DATETIME', atto_data: 'DATETIME',
+    titolo_tipo_descrizione: 'STRING', titolo_id: 'INTEGER',
+    flag_scaduto: 'STRING', flag_in_scadenza_60gg: 'STRING',
+    'Condizione titolo': 'STRING' },
   [datasets.udo]: { ambito_descrizione: 'STRING', stato_udo_descrizione: 'STRING', udo_id: 'INTEGER' }
+};
+const customTypes = {
+  [datasets.ct]: { 'Pratica inattiva 30 giorni': 'INTEGER' },
+  [datasets.ac]: { 'Giorni risposta parere': 'INTEGER' }
 };
 
 async function aws(operation, args = []) {
@@ -53,7 +63,8 @@ function save(name, value) {
   return `file://${file}`;
 }
 function kind(ds, name) {
-  return derivedTypes[ds]?.[name] || schema.get(ds)?.columns.find(c => c.name === name)?.type;
+  return customTypes[ds]?.[name] || derivedTypes[ds]?.[name] ||
+    schema.get(ds)?.columns.find(c => c.name === name)?.type;
 }
 function col(ds, name) {
   assert(kind(ds, name), `${ds}: colonna ${name} assente`);
@@ -124,13 +135,20 @@ const additions = {
     chart('ct-office-status', 'Carico per ufficio e stato', datasets.ct, 'ufficio', 'procedimento_id',
       { color: 'stato_corrente', catLabel: 'Ufficio', valueLabel: 'Procedimenti', colorLabel: 'Stato pratica' }),
     chart('ct-type-duration', 'Tempi netti per tipologia', datasets.ct, 'tipologia_procedimento', 'giorni_netti',
-      { aggregate: 'AVERAGE', catLabel: 'Tipologia di procedimento', valueLabel: 'Giorni medi netti' })
+      { aggregate: 'AVERAGE', catLabel: 'Tipologia di procedimento', valueLabel: 'Giorni medi netti' }),
+    chart('ct-responsible-load', 'Carico per responsabile', datasets.ct, 'responsabile', 'procedimento_id',
+      { catLabel: 'Responsabile', valueLabel: 'Procedimenti' }),
+    chart('ct-idle-office', 'Pratiche senza attività da almeno 30 giorni', datasets.ct,
+      'ufficio', 'Pratica inattiva 30 giorni', { aggregate: 'SUM', catLabel: 'Ufficio',
+        valueLabel: 'Pratiche inattive' })
   ],
   strutture: [
     line('st-expiry-trend', 'Scadenze dei titoli per mese', datasets.title, 'scadenza', 'titolo_id', 'Titoli in scadenza'),
     chart('st-udo-ambit-status', 'Unità di offerta per ambito e stato', datasets.udo,
       'ambito_descrizione', 'udo_id', { color: 'stato_udo_descrizione', catLabel: 'Ambito',
-        valueLabel: 'Unità di offerta', colorLabel: 'Stato dell’unità' })
+        valueLabel: 'Unità di offerta', colorLabel: 'Stato dell’unità' }),
+    chart('st-title-condition', 'Titoli per condizione di scadenza', datasets.title,
+      'Condizione titolo', 'titolo_id', { catLabel: 'Condizione', valueLabel: 'Titoli' })
   ],
   mezzi: [
     line('mz-provisions-trend', 'Provvedimenti sui mezzi per mese', datasets.provision,
@@ -140,13 +158,24 @@ const additions = {
     chart('au-office-status', 'Pratiche per ufficio e stato', datasets.ct, 'ufficio', 'procedimento_id',
       { color: 'stato_corrente', catLabel: 'Ufficio', valueLabel: 'Pratiche', colorLabel: 'Stato pratica' }),
     chart('au-phase-duration', 'Tempi netti per fase corrente', datasets.ct, 'fase_corrente', 'giorni_netti',
-      { aggregate: 'AVERAGE', catLabel: 'Fase corrente', valueLabel: 'Giorni medi netti' })
+      { aggregate: 'AVERAGE', catLabel: 'Fase corrente', valueLabel: 'Giorni medi netti' }),
+    chart('au-median-duration', 'Tempo mediano netto per ufficio', datasets.ct, 'ufficio', 'giorni_netti',
+      { aggregate: 'MEDIAN', catLabel: 'Ufficio', valueLabel: 'Giorni mediani netti' }),
+    chart('au-suspension-days', 'Sospensioni medie per fase corrente', datasets.ct,
+      'fase_corrente', 'giorni_sospensione', { aggregate: 'AVERAGE',
+        catLabel: 'Fase corrente', valueLabel: 'Giorni medi di sospensione' })
   ],
   accreditamento: [
     chart('ac-opinion-status', 'Pareri per ente e stato', datasets.ac, 'parere_ente', 'parere_id',
       { color: 'parere_stato', catLabel: 'Ente del parere', valueLabel: 'Pareri', colorLabel: 'Stato del parere' }),
     chart('ac-request-outcome', 'Richieste per esito finale', datasets.ac, 'esito_finale', 'richiesta_id',
-      { catLabel: 'Esito', valueLabel: 'Richieste' })
+      { catLabel: 'Esito', valueLabel: 'Richieste' }),
+    chart('ac-opinion-time', 'Tempo di risposta dei pareri per ente', datasets.ac,
+      'parere_ente', 'Giorni risposta parere', { aggregate: 'AVERAGE',
+        catLabel: 'Ente del parere', valueLabel: 'Giorni medi di risposta' }),
+    chart('ac-integration-open-by-type', 'Richieste con integrazione aperta', datasets.ac,
+      'tipo_richiesta', 'richiesta_id', { color: 'flag_integrazione_aperta',
+        catLabel: 'Tipo richiesta', valueLabel: 'Richieste', colorLabel: 'Integrazione aperta' })
   ],
   visite: [
     chart('vi-type-status', 'Visite per tipologia e stato', datasets.visit, 'tipo_visita', 'visita_id',
@@ -154,7 +183,15 @@ const additions = {
     heatmap('vi-nc-status', 'Non conformità per gravità e stato', datasets.nc, 'gravita',
       'stato_nc', 'nc_id', ['Gravità', 'Stato non conformità']),
     chart('vi-prescription-status', 'Prescrizioni per stato', datasets.nc, 'stato_prescrizione',
-      'prescrizione_id', { catLabel: 'Stato prescrizione', valueLabel: 'Prescrizioni' })
+      'prescrizione_id', { catLabel: 'Stato prescrizione', valueLabel: 'Prescrizioni' }),
+    chart('vi-nc-recurrence', 'Recidiva delle non conformità per gravità', datasets.nc,
+      'gravita', 'nc_id', { color: 'flag_recidiva', catLabel: 'Gravità',
+        valueLabel: 'Non conformità', colorLabel: 'Recidiva' }),
+    line('vi-prescription-due', 'Scadenze delle prescrizioni per mese', datasets.nc,
+      'data_scadenza_prescrizione', 'prescrizione_id', 'Prescrizioni in scadenza'),
+    chart('vi-evaluator-availability', 'Ore disponibili per competenza',
+      'vw_bi_valutatori_capacita_mock.csv', 'competenza_prevalente', 'ore_disponibili',
+      { aggregate: 'SUM', catLabel: 'Competenza', valueLabel: 'Ore disponibili' })
   ]
 };
 const tableFields = {
@@ -250,12 +287,23 @@ function addFilters(view, definition, sheet, created) {
     }
     if (byId.has('st-udo-ambit-status')) cloneFilter(definition, 'st-udo-province-focus',
       'st-udo-ambit-province-focus', detail, 'st-udo-ambit-status');
+    if (byId.has('st-title-condition')) {
+      cloneFilter(definition, 'st-titles-province-focus', 'st-condition-province-focus',
+        detail, 'st-title-condition');
+      const source = definition.FilterGroups.find(item => item.FilterGroupId.includes('atto-data-period'));
+      cloneFilter(definition, source.FilterGroupId, 'st-condition-period', detail,
+        'st-title-condition', col(datasets.title, 'atto_data'));
+    }
   }
   const periodSources = {
     mezzi: [{ id: 'mz-provisions-trend', dataset: datasets.provision, column: 'atto_data' }],
     accreditamento: [{ id: 'ac-opinion-status', dataset: datasets.ac, column: 'parere_data_richiesta' }],
     visite: [{ id: 'vi-nc-status', dataset: datasets.nc, column: 'data_apertura' },
-      { id: 'vi-prescription-status', dataset: datasets.nc, column: 'data_apertura' }]
+      { id: 'vi-prescription-status', dataset: datasets.nc, column: 'data_apertura' },
+      { id: 'vi-nc-recurrence', dataset: datasets.nc, column: 'data_apertura' },
+      { id: 'vi-prescription-due', dataset: datasets.nc, column: 'data_scadenza_prescrizione' },
+      { id: 'vi-evaluator-availability', dataset: 'vw_bi_valutatori_capacita_mock.csv',
+        column: 'periodo_riferimento' }]
   };
   for (const item of periodSources[view] || []) {
     if (!byId.has(item.id)) continue;
@@ -279,6 +327,21 @@ function addFilters(view, definition, sheet, created) {
     cloneFilter(definition, group.FilterGroupId, 'vi-type-status-period', detail, 'vi-type-status');
   }
 }
+function addCalculatedFields(view, definition) {
+  const formulas = {
+    'control-tower': [{ ds: datasets.ct, name: 'Pratica inattiva 30 giorni',
+      expression: "ifelse(dateDiff({data_ultima_attivita}, now(), 'DD') >= 30, 1, 0)" }],
+    strutture: [{ ds: datasets.title, name: 'Condizione titolo',
+      expression: "ifelse({flag_scaduto} = 'true', 'Scaduto', {flag_in_scadenza_60gg} = 'true', 'Entro 60 giorni', 'Non in scadenza')" }],
+    accreditamento: [{ ds: datasets.ac, name: 'Giorni risposta parere',
+      expression: "dateDiff({parere_data_richiesta}, {parere_data_ricezione}, 'DD')" }]
+  };
+  definition.CalculatedFields ||= [];
+  for (const { ds, name, expression } of formulas[view] || []) {
+    if (!definition.CalculatedFields.some(item => item.DataSetIdentifier === ds && item.Name === name))
+      definition.CalculatedFields.push({ DataSetIdentifier: ds, Name: name, Expression: expression });
+  }
+}
 async function waitForAnalysis(id) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const result = await aws('describe-analysis', ['--aws-account-id', config.accountId, '--analysis-id', id]);
@@ -293,10 +356,13 @@ async function waitForAnalysis(id) {
 for (const view of paths) {
   const analysisId = config.analyses[view];
   assert(analysisId, `Analisi ${view} non configurata`);
-  const live = await aws('describe-analysis-definition', ['--aws-account-id', config.accountId,
-    '--analysis-id', analysisId]);
+  const live = offline
+    ? JSON.parse(fs.readFileSync(path.join(here, `before-${view}-content.snapshot.json`), 'utf8'))
+    : await aws('describe-analysis-definition', ['--aws-account-id', config.accountId,
+      '--analysis-id', analysisId]);
   const definition = structuredClone(live.Definition);
   assert.equal(definition.Sheets.length, 3, `${view}: attesi tre fogli`);
+  addCalculatedFields(view, definition);
   const sheet = definition.Sheets[1];
   const existing = new Set(sheet.Visuals.map(item => Object.values(item)[0].VisualId));
   const visual = additions[view].filter(item => !existing.has(Object.values(item)[0].VisualId));
