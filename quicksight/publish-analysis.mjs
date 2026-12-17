@@ -11,8 +11,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(fs.readFileSync(path.join(here, '..', 'config.local.json'), 'utf8'));
 const account = config.accountId;
 const region = config.region || 'eu-central-1';
-const analysisId = config.compactAnalysisId || 'az-governance-bi-compact';
-const dashboardId = config.compactDashboardId || 'az-governance-bi-compact';
+const viewIndex = process.argv.indexOf('--view');
+const view = viewIndex < 0 ? null : process.argv[viewIndex + 1];
+if (viewIndex >= 0 && (!view || !config.analyses?.[view] || !config.dashboards?.[view])) {
+  throw new Error('Usa --view con una delle sei voci configurate in analyses e dashboards.');
+}
+const analysisId = view ? config.analyses[view] : config.compactAnalysisId || 'az-governance-bi-compact';
+const dashboardId = view ? config.dashboards[view] : config.compactDashboardId || 'az-governance-bi-compact';
 const cli = config.awsCliPath || process.env.AWS_CLI_PATH || 'aws';
 const profile = config.awsProfile;
 const publish = process.argv.includes('--publish');

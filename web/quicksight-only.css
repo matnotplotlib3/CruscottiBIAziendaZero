@@ -73,6 +73,7 @@ body[data-variant="quicksight-only"] .editorial-signature span { font-size: 50px
 body[data-variant="quicksight-only"] .editorial-signature small { max-width: 160px; color: #4a6259; font-size: 12px; font-weight: 700; text-align: right; }
 body[data-variant="quicksight-only"] .section-tabs {
   display: flex; gap: 5px; width: max-content; max-width: 100%; margin: 0 0 16px;
+  overflow-x: auto;
   padding: 5px; border: 1px solid var(--shell-line); border-radius: 9px;
   background: #e8eee8;
 }

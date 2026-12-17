@@ -18,7 +18,8 @@ export async function selectDashboardSheet(experience, sheetId, { dashboardId, a
   const availableIds = Array.isArray(sheets) ? sheets.map(sheet => sheet.SheetId).filter(Boolean) : [];
   const target = availableIds.find(id => id === fullId)
     || availableIds.find(id => id.endsWith(`_${sheetId}`))
-    || (selected?.startsWith(`${dashboardId}_`) ? fullId : availableIds.find(id => id === sheetId) || fullId);
+    || availableIds.find(id => id === sheetId)
+    || (selected && !selected.startsWith(`${dashboardId}_`) ? sheetId : fullId);
 
   const result = await experience.setSelectedSheetId(target);
   if (String(result?.status || '').toUpperCase() === 'ERROR') {

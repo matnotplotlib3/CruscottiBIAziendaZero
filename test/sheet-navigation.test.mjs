@@ -32,6 +32,17 @@ test('verifica che QuickSight abbia cambiato foglio', async () => {
   assert.equal(selected, 'az-governance-bi-compact_az-visite');
 });
 
+test('cambia foglio nelle nuove dashboard che mantengono gli ID senza prefisso', async () => {
+  let selected = 'az-control-tower';
+  const experience = {
+    getSelectedSheetId: async () => selected,
+    setSelectedSheetId: async sheetId => { selected = sheetId; return { status: 'SUCCESS' }; }
+  };
+  await selectDashboardSheet(experience, 'az-control-tower-detail-registro',
+    { dashboardId: 'az-bi-control-tower', delayMs: 0 });
+  assert.equal(selected, 'az-control-tower-detail-registro');
+});
+
 test('rileva una risposta di errore che il client SDK non lancia', async () => {
   const experience = {
     getSelectedSheetId: async () => 'az-governance-bi-compact_az-control-tower',

@@ -11,12 +11,20 @@
   "datasetIds": {},
   "compactDatasetIds": {},
   "dashboards": {
-    "control-tower": "ID_DASHBOARD",
-    "strutture": "ID_DASHBOARD",
-    "mezzi": "ID_DASHBOARD",
-    "autorizzazione": "ID_DASHBOARD",
-    "accreditamento": "ID_DASHBOARD",
-    "visite": "ID_DASHBOARD"
+    "control-tower": "ID_DASHBOARD_CONTROL_TOWER",
+    "strutture": "ID_DASHBOARD_STRUTTURE",
+    "mezzi": "ID_DASHBOARD_TRASPORTO",
+    "autorizzazione": "ID_DASHBOARD_AUTORIZZAZIONE",
+    "accreditamento": "ID_DASHBOARD_ACCREDITAMENTO",
+    "visite": "ID_DASHBOARD_VISITE"
+  },
+  "analyses": {
+    "control-tower": "ID_ANALISI_CONTROL_TOWER",
+    "strutture": "ID_ANALISI_STRUTTURE",
+    "mezzi": "ID_ANALISI_TRASPORTO",
+    "autorizzazione": "ID_ANALISI_AUTORIZZAZIONE",
+    "accreditamento": "ID_ANALISI_ACCREDITAMENTO",
+    "visite": "ID_ANALISI_VISITE"
   },
   "sheets": {
     "control-tower": "az-control-tower",
