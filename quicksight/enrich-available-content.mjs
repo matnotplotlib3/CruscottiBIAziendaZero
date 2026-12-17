@@ -41,7 +41,8 @@ const derivedTypes = {
 };
 const customTypes = {
   [datasets.ct]: { 'Pratica inattiva 30 giorni': 'INTEGER' },
-  [datasets.ac]: { 'Giorni risposta parere': 'INTEGER' },
+  [datasets.ac]: { 'Giorni risposta parere': 'INTEGER',
+    'Stato integrazione aperta': 'STRING' },
   [datasets.nc]: { 'Recidiva della NC': 'STRING' }
 };
 
@@ -174,9 +175,9 @@ const additions = {
     chart('ac-opinion-time', 'Tempo di risposta dei pareri per ente', datasets.ac,
       'parere_ente', 'Giorni risposta parere', { aggregate: 'AVERAGE',
         catLabel: 'Ente del parere', valueLabel: 'Giorni medi di risposta' }),
-    chart('ac-integration-open-by-type', 'Richieste con integrazione aperta', datasets.ac,
-      'tipo_richiesta', 'richiesta_id', { color: 'flag_integrazione_aperta',
-        catLabel: 'Tipo richiesta', valueLabel: 'Richieste', colorLabel: 'Integrazione aperta' })
+    chart('ac-integration-open-by-type', 'Richieste per tipo e integrazione aperta', datasets.ac,
+      'tipo_richiesta', 'richiesta_id', { color: 'Stato integrazione aperta',
+        catLabel: 'Tipo richiesta', valueLabel: 'Numero di richieste', colorLabel: 'Integrazione aperta' })
   ],
   visite: [
     chart('vi-type-status', 'Visite per tipologia e stato', datasets.visit, 'tipo_visita', 'visita_id',
@@ -203,6 +204,15 @@ recurrence.ChartConfiguration.VisualPalette = { ColorMap: [
   { Element: { FieldId: recurrenceColorFieldId, FieldValue: 'Recidiva' }, Color: '#C86B65' }
 ] };
 recurrence.ChartConfiguration.Legend.Height = '48px';
+const integration = additions.accreditamento.find(item =>
+  item.BarChartVisual?.VisualId === 'ac-integration-open-by-type').BarChartVisual;
+const integrationColorFieldId = fieldId('ac-integration-open-by-type', 'Stato integrazione aperta', 'dim');
+integration.Subtitle = title('Conteggio distinto delle richieste');
+integration.ChartConfiguration.VisualPalette = { ColorMap: [
+  { Element: { FieldId: integrationColorFieldId, FieldValue: 'Senza integrazione aperta' }, Color: '#A7D3E4' },
+  { Element: { FieldId: integrationColorFieldId, FieldValue: 'Con integrazione aperta' }, Color: '#C86B65' }
+] };
+integration.ChartConfiguration.Legend.Height = '60px';
 const tableFields = {
   'control-tower': [
     ['responsabile', 'Responsabile'], ['data_ultima_attivita', 'Ultima attività'],
@@ -343,7 +353,9 @@ function addCalculatedFields(view, definition) {
     strutture: [{ ds: datasets.title, name: 'Condizione titolo',
       expression: "ifelse({flag_scaduto} = 'true', 'Scaduto', {flag_in_scadenza_60gg} = 'true', 'Entro 60 giorni', 'Non in scadenza')" }],
     accreditamento: [{ ds: datasets.ac, name: 'Giorni risposta parere',
-      expression: "dateDiff({parere_data_richiesta}, {parere_data_ricezione}, 'DD')" }],
+      expression: "dateDiff({parere_data_richiesta}, {parere_data_ricezione}, 'DD')" },
+    { ds: datasets.ac, name: 'Stato integrazione aperta',
+      expression: "ifelse({flag_integrazione_aperta} = 'true', 'Con integrazione aperta', 'Senza integrazione aperta')" }],
     visite: [{ ds: datasets.nc, name: 'Recidiva della NC',
       expression: "ifelse({flag_recidiva} = 'true', 'Recidiva', 'Non recidiva')" }]
   };
@@ -368,6 +380,32 @@ function clarifyRecurrence(definition) {
   chart.Legend = structuredClone(recurrence.ChartConfiguration.Legend);
   const elements = sheet.Layouts[0].Configuration.GridLayout?.Elements;
   const element = elements?.find(item => item.ElementId === 'vi-nc-recurrence');
+  if (element && element.RowSpan < 16) {
+    const formerEnd = element.RowIndex + element.RowSpan;
+    const increase = 16 - element.RowSpan;
+    for (const item of elements) {
+      if (item.RowIndex === element.RowIndex) item.RowSpan += increase;
+      else if (item.RowIndex >= formerEnd) item.RowIndex += increase;
+    }
+  }
+}
+function clarifyIntegration(definition) {
+  const sheet = definition.Sheets.find(item => item.Visuals.some(v =>
+    v.BarChartVisual?.VisualId === 'ac-integration-open-by-type'));
+  if (!sheet) return;
+  const visual = sheet.Visuals.find(item =>
+    item.BarChartVisual?.VisualId === 'ac-integration-open-by-type').BarChartVisual;
+  visual.Title = structuredClone(integration.Title);
+  visual.Subtitle = structuredClone(integration.Subtitle);
+  const chart = visual.ChartConfiguration;
+  chart.FieldWells.BarChartAggregatedFieldWells.Colors =
+    structuredClone(integration.ChartConfiguration.FieldWells.BarChartAggregatedFieldWells.Colors);
+  chart.VisualPalette = structuredClone(integration.ChartConfiguration.VisualPalette);
+  chart.ColorLabelOptions = structuredClone(integration.ChartConfiguration.ColorLabelOptions);
+  chart.ValueLabelOptions = structuredClone(integration.ChartConfiguration.ValueLabelOptions);
+  chart.Legend = structuredClone(integration.ChartConfiguration.Legend);
+  const elements = sheet.Layouts[0].Configuration.GridLayout?.Elements;
+  const element = elements?.find(item => item.ElementId === 'ac-integration-open-by-type');
   if (element && element.RowSpan < 16) {
     const formerEnd = element.RowIndex + element.RowSpan;
     const increase = 16 - element.RowSpan;
@@ -405,6 +443,7 @@ for (const view of paths) {
   sheet.Visuals.push(...visual);
   if (ids.length) { addLayout(sheet, ids); addFilters(view, definition, sheet, ids); }
   if (view === 'visite') clarifyRecurrence(definition);
+  if (view === 'accreditamento') clarifyIntegration(definition);
   const columns = addTableFields(view, definition);
   console.log(`${view}: ${ids.length} grafici, ${columns} colonne del Registro da aggiungere`);
   if (JSON.stringify(definition) === JSON.stringify(live.Definition)) continue;
