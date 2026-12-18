@@ -1,73 +1,72 @@
 # Cruscotti BI · Azienda Zero
 
-Demo BI privata con frontend locale, backend Node.js e sei dashboard Amazon QuickSight incorporate. La self-BI è sviluppata separatamente.
+Demo di Business Intelligence per autorizzazione, accreditamento e governo delle strutture sociosanitarie del Veneto. Il portale locale incorpora **sei dashboard private Amazon QuickSight**; ogni grafico, KPI, mappa, tabella e filtro analitico della demo corrente è configurato in QuickSight. Il frontend gestisce navigazione, aspetto esterno e incorporamento, senza ricalcolare i dati. La [self-BI](https://github.com/LaifeReply/azero-selfbi) è un progetto separato.
 
-La versione corrente usa **13 viste compatte** caricate come dataset QuickSight in SPICE. Comprendono estratti di origine reale e integrazioni sintetiche dichiarate nei campi `origine_dato`, `flag_sintetico` e `campi_sintetici`. I CSV compatti non sono inclusi nella repository. La precedente demo sintetica e i suoi 14 CSV rimangono nel repository soltanto come archivio.
+## Cosa si vede
 
-## Aprire la demo
+| Cruscotto | Contenuti principali |
+| --- | --- |
+| Control Tower | Procedimenti, tempi, fasi e rischio SLA |
+| Strutture e titoli | Soggetti, sedi, unità di offerta, titoli e mappe territoriali |
+| Trasporto e Soccorso | Parco mezzi, chilometraggio e provvedimenti collegati |
+| Autorizzazione | Istruttorie, durate, sospensioni e avanzamento |
+| Accreditamento | Richieste, rinnovi, pareri e stati |
+| Visite e valutatori | Pianificazione, capacità, non conformità e prescrizioni |
 
-Servono Node.js 20+, AWS CLI v2 e un profilo SSO AWS autorizzato a QuickSight. Copiare `config.example.json` in `config.local.json` e compilare `accountId`, `userArn`, `awsProfile`, `awsCliPath`. Impostare `dashboards` e `analyses` con i sei ID corrispondenti e lasciare gli ID dei fogli in `sheets`. Il file locale è escluso da Git.
+Ogni cruscotto ha tre fogli: **Sintesi** per il quadro generale, **Approfondimenti** per esplorare i fenomeni e **Registro** per le righe di dettaglio. Il menu laterale si può nascondere. I filtri temporali **Dal** e **Prima del** partono dall'anno corrente; “Prima del” è un estremo esclusivo. Gli altri filtri e le interazioni tra grafici sono di QuickSight. Il pulsante **Reimposta** del portale ripristina filtri e selezioni tramite l'Embedding SDK. Alcune anagrafiche mostrano una fotografia corrente e non hanno una data evento da filtrare.
+
+In **Strutture e titoli**, la mappa di sinistra colora le province in base al numero di sedi: selezionando una provincia compaiono le sedi di quell'area. La mappa di destra distingue i punti per ULSS. Anche queste mappe sono visual QuickSight modificabili nell'analisi. La scrivania personale non rientra nei sei cruscotti BI.
+
+## Avvio locale
+
+Servono **Node.js 20+**, **AWS CLI v2**, un profilo AWS SSO con accesso all'account e un utente QuickSight autorizzato alle dashboard. Non serve installare pacchetti npm: il frontend e l'SDK usato dalla demo sono già nel repository.
+
+1. Dalla cartella del repository, copiare `config.example.json` in `config.local.json`. Compilare `accountId`, `userArn`, `awsProfile`, `awsCliPath` e gli ID delle sei voci in `dashboards`, `analyses` e `sheets`. `config.local.json` è escluso da Git. Se il profilo SSO non esiste ancora, configurarlo con `aws configure sso`.
+2. Accedere ad AWS e avviare il server:
 
 ```powershell
-aws sso login --profile "AU/AC"
+aws sso login --profile "AU/AC"   # usare il profilo indicato in config.local.json
 node server.mjs
 ```
 
-Aprire [http://localhost:4173](http://localhost:4173). Lo stesso portale è disponibile su `/quicksight-only.html`. La vecchia modalità **Dati demo** resta su `/index.html` come archivio e non rappresenta le viste compatte correnti. Per fermare il server premere `Ctrl+C`; dopo una modifica del codice o di `config.local.json`, riavviarlo. Se `node` non viene riconosciuto dopo l'installazione con `fnm`, aprire una nuova finestra PowerShell oppure eseguire `& "$env:APPDATA\fnm\aliases\default\node.exe" server.mjs`.
+3. Aprire [http://localhost:4173](http://localhost:4173). Il server ascolta solo sul PC locale; per mostrare la demo da remoto occorre condividere lo schermo.
 
-Se la sessione SSO scade, eseguire di nuovo `aws sso login --profile "AU/AC"` in un altro terminale e aggiornare la pagina. L'URL di embedding dura 60 minuti; il backend lo richiede a QuickSight solo quando si apre il cruscotto. Il server risponde soltanto su `127.0.0.1:4173`, quindi per una presentazione remota occorre condividere lo schermo.
+Il server resta attivo finché la finestra PowerShell è aperta. Per fermarlo premere `Ctrl+C`; se la finestra viene chiusa, rilanciare `node server.mjs`. Quando scade la sessione AWS, eseguire di nuovo `aws sso login --profile "AU/AC"` e aggiornare la pagina: il server può restare acceso. Dopo una modifica a `config.local.json`, invece, riavviarlo. Se `node` non viene riconosciuto dopo l'installazione, aprire una nuova finestra PowerShell.
 
-## Cosa mostra
-
-| Dashboard | Lettura principale |
-| --- | --- |
-| Control Tower | Procedimenti, rischio SLA, funnel delle fasi, carico nel tempo |
-| Strutture e titoli | Soggetti, sedi e UdO, esploratore territoriale con confini e sedi, mappe QuickSight per provincia e ULSS |
-| Trasporto e Soccorso | Tipologie, distribuzione chilometrica, stato e titoli dei mezzi |
-| Autorizzazione | Tempi netti per fase, flusso stato → fase, avanzamento delle pratiche |
-| Accreditamento | Richieste, rinnovi, pareri e flusso tipo richiesta → stato |
-| Visite e valutatori | Calendario del carico, radar della saturazione, non conformità e durata |
-
-La scrivania personale è gestita in altre aree del portale e non fa parte dei sei cruscotti BI.
-
-Ogni voce del menu apre una dashboard QuickSight privata distinta. In ciascuna ci sono tre fogli: **Sintesi** per gli indicatori principali, **Approfondimenti** per i grafici analitici e **Registro** per la tabella. I 55 visual della precedente dashboard unica sono stati distribuiti tra i sei asset; i dataset esistenti sono riutilizzati. La precedente analisi e dashboard `az-governance-bi-compact` rimangono disponibili come copia di ripristino.
-
-I tre fogli di ogni dashboard hanno controlli di filtro nativi QuickSight; la tabella si trova nel foglio Registro. I controlli **Dal** e **Prima del** definiscono l'intervallo, con default sull'anno corrente; per un mese o una finestra personalizzata impostare i due estremi. Il comando di ripristino nella barra QuickSight reimposta i filtri. I controlli filtrano i visual applicabili; le anagrafiche senza storico restano una fotografia corrente. I conteggi delle viste accorpate usano ID distinti: una richiesta con più pareri, una visita con più assegnazioni o una non conformità con più prescrizioni viene contata una sola volta nel KPI padre.
-
-Nel foglio **Strutture, sedi e titoli**, la mappa di sinistra mostra inizialmente le province del Veneto colorate secondo il numero di sedi. Il clic su una provincia imposta `ProvinciaFocus`: nello stesso riquadro compare la mappa dei punti delle sedi selezionate e si aggiornano i visual territoriali. Il controllo nativo **Provincia**, impostato su **TUTTE**, ripristina la mappa provinciale. La mappa di destra continua a colorare i punti per ULSS. Le tre mappe sono visual QuickSight modificabili nell'analisi; soltanto questo foglio usa un layout free-form per alternare le due mappe di sinistra. I punti mostrano il nome della sede nel tooltip; più sedi con coordinate identiche vengono raggruppate. Una riga con codice provincia `VB` è esclusa dai visual territoriali perché fuori Veneto, ma resta nel dataset sorgente. Le ULSS sono categorie amministrative, non poligoni cartografici. I campi `tipo_base_demo` e `flag_base_demo` rappresentano una classificazione simulata e non sono usati come basi reali. La provincia dei mezzi è quella della **sede legale del titolare**, non la posizione fisica del mezzo.
-
-## Aggiornare le viste compatte
-
-I 13 CSV sorgente si trovano fuori dalla repository, nella cartella `outputs/bi_real_plus_mock_compact_20261202` del workspace. Il file `LEGGIMI_COMPATTO.md` in quella cartella documenta granularità, chiavi e campi sintetici. Per un aggiornamento con lo **stesso schema**, sostituire i file nei dataset QuickSight esistenti, attendere un'ingestione `COMPLETED` e controllare righe importate e righe scartate. Se lo schema cambia, creare nuovi dataset e aggiornare l'analisi prima di sostituire la dashboard; una trasformazione preesistente può riferirsi a colonne non più presenti.
-
-Lo script di audit verifica i 13 CSV sorgente contro `RIEPILOGO_COMPATTO.json` e salva localmente ID e tipi delle colonne. Per nomi duplicati si possono fissare gli ID in `compactDatasetIds` dentro `config.local.json`. Per usare un'altra cartella sorgente impostare `COMPACT_DATA_DIR`.
-
-```powershell
-node quicksight/snapshot-compact-schemas.mjs
-```
-
-I file generati e gli snapshot QuickSight sono ignorati da Git perché contengono ARN dell'account. Il dataset delle sedi conserva i ruoli geografici `LATITUDE` su `latitudine`, `LONGITUDE` su `longitudine` e `COUNTY` su `provincia_mappa`. Gli script `build-compact-definition.mjs`, `build-geo-dataset-update.mjs` e `province-map-switch.mjs` appartengono alla costruzione della precedente dashboard unica: non eseguirli per pubblicare le sei dashboard separate.
-
-Le sei nuove analisi e dashboard sono state create con `node quicksight/split-six-pairs.mjs --publish`, che copia i visual, separa la tabella nel foglio Registro e assegna a `config.userArn` i permessi di proprietario. Lo script è ripetibile: gli asset già presenti vengono verificati e non sovrascritti. Le dashboard sono state create con `Definition` via API, quindi salvare un'analisi non modifica automaticamente la dashboard pubblicata. Per modificarle nell'interfaccia QuickSight, aprire **Analyses**, scegliere l'analisi con il nome dell'area e modificare grafici, filtri o fogli. Per rendere visibili le modifiche nel portale, usare **Publish dashboard → Replace existing dashboard** e scegliere la dashboard omonima. In alternativa, per pubblicare dalla CLI una singola analisi, eseguire prima l'anteprima e poi la pubblicazione, sostituendo la voce desiderata:
-
-```powershell
-node quicksight/publish-analysis.mjs --view control-tower
-node quicksight/publish-analysis.mjs --view control-tower --publish
-```
-
-Le altre voci sono `strutture`, `mezzi`, `autorizzazione`, `accreditamento` e `visite`. Il comando verifica struttura e contenuto della versione candidata prima di renderla visibile. I dati correnti arrivano dai dataset QuickSight condivisi: un'ingestione SPICE completata aggiorna i valori mostrati senza ripubblicare il layout. I dataset e le relative origini file richiedono permessi di modifica separati. Lo script `quicksight/owner-permissions.mjs` centralizza le azioni assegnate ai nuovi asset. Gli script storici per `az-governance-bi-compact` riguardano la copia precedente, non le sei dashboard ora incorporate.
-
-La mappa provinciale interattiva si trova nella Sintesi della dashboard Strutture e titoli. La sua configurazione è stata copiata nell'analisi dedicata; le modifiche successive vanno pubblicate con `publish-analysis.mjs --view strutture --publish`.
-
-## Architettura e limiti
+## Come funziona
 
 ```text
-Browser → frontend HTML/CSS/JS → server Node.js locale → AWS CLI/SSO
-                                               └→ URL temporaneo → dashboard QuickSight privata
+13 viste CSV → dataset QuickSight in SPICE → 6 Analyses modificabili
+                                           → 6 Dashboard pubblicate
+Browser → frontend locale → server Node.js → AWS CLI/SSO → URL temporaneo QuickSight
+        ↳ Embedding SDK mostra la dashboard privata e cambia foglio
 ```
 
-L'Embedding SDK cambia foglio dentro una dashboard; passando a un'altra voce del menu il server genera un nuovo URL per la dashboard corrispondente. I filtri tra fogli della stessa dashboard sono conservati secondo la loro configurazione QuickSight; le selezioni non passano automaticamente da una dashboard all'altra. Il tema QuickSight `az-governance-bi-theme` e il portale usano la palette `#03045E`, `#0077B6`, `#00B4D8`, `#90E0EF`, `#CAF0F8`. I file in `data/` sono esclusivamente la vecchia demo sintetica e non alimentano le dashboard correnti. `server.mjs` mantiene le API della vecchia pagina `/index.html` per consultazione.
+Le dashboard leggono i dataset QuickSight, non i CSV in `data/`: quella cartella alimenta soltanto la vecchia pagina `/index.html`, conservata come archivio. I 13 CSV della demo corrente sono fuori dal repository, in `../outputs/bi_real_plus_mock_compact_20261202/`; alcune viste territoriali derivate sono dataset QuickSight aggiuntivi. I dati mescolano estratti di origine reale e integrazioni sintetiche, riconoscibili dai campi `origine_dato`, `flag_sintetico` e `campi_sintetici`. La data del pacchetto mostrata nel portale proviene da `compactUpdatedAt` in `config.local.json` e va aggiornata quando si carica un nuovo pacchetto.
 
-I dataset CSV importati usano SPICE, quindi capacità e costi dipendono dalla configurazione dell'account AWS. La demo locale non comprende hosting HTTPS, autenticazione utenti finali o RLS. Le soglie SLA e le definizioni dei KPI devono essere validate con il cliente. Il visual Sankey nativo QuickSight non consente di colorare ogni flusso in base al nodo di arrivo; la colorazione richiesta richiederebbe un visual custom nel portale.
+Il backend locale chiede a QuickSight un URL temporaneo per l'utente registrato in `userArn`; passando a un altro cruscotto ne richiede uno nuovo. I filtri tra dashboard diverse non si trasferiscono automaticamente. Questa demo non implementa login degli utenti finali, RLS o hosting di produzione; capacità e costi SPICE dipendono dall'account AWS.
 
-Eseguire `node --test` per i test locali. I file principali sono `server.mjs`, `web/app.js`, `web/quicksight-only.html`, `quicksight/split-six-pairs.mjs` e `quicksight/publish-analysis.mjs`.
+## Modificare dati e dashboard
+
+**Dati:** caricare i CSV aggiornati nei dataset QuickSight esistenti, mantenendo lo schema, e attendere che l'ingestione SPICE risulti `COMPLETED`. I valori si aggiornano senza ripubblicare il layout. Se cambiano colonne o tipi, verificare prima trasformazioni, campi calcolati e visual nelle analisi.
+
+**Grafici e layout:** aprire **Analyses** in QuickSight e modificare l'analisi del cruscotto interessato. Salvare l'analisi, poi pubblicarla sulla dashboard omonima dall'interfaccia oppure con questi comandi:
+
+```powershell
+node quicksight/publish-analysis.mjs --view strutture
+node quicksight/publish-analysis.mjs --view strutture --publish
+```
+
+Le altre voci sono `control-tower`, `mezzi`, `autorizzazione`, `accreditamento` e `visite`. Il primo comando confronta analisi e dashboard; il secondo pubblica e verifica la nuova versione. Cambiare il CSS in `web/` modifica la cornice del portale, mentre l'aspetto interno dei grafici si cambia nell'analisi e nel tema QuickSight.
+
+## File utili
+
+| Percorso | Funzione |
+| --- | --- |
+| `server.mjs` | Server locale e generazione degli URL di incorporamento |
+| `web/app.js`, `web/quicksight-only.css` | Navigazione e aspetto esterno del portale |
+| `config.example.json` | Modello della configurazione locale |
+| `quicksight/publish-analysis.mjs` | Pubblicazione verificata da Analysis a Dashboard |
+| `quicksight/snapshot-compact-schemas.mjs` | Audit dello schema delle viste compatte |
+
+Per eseguire i test locali: `node --test`.
