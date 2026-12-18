@@ -1,6 +1,6 @@
-// Sostituisce sette visual negli Approfondimenti delle sei Analyses QuickSight.
+// Script storico: le varianti Highcharts non funzionano nell'embed HTTP della demo.
 // Anteprima locale: node quicksight/diversify-deepdives-20261218.mjs --offline
-// Pubblica un'analisi: node quicksight/diversify-deepdives-20261218.mjs --publish --view control-tower
+// La pubblicazione è disabilitata; usare le correzioni native successive.
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -14,6 +14,7 @@ const cli = config.awsCliPath || process.env.AWS_CLI_PATH || 'aws';
 const run = promisify(execFile);
 const publish = process.argv.includes('--publish');
 const offline = process.argv.includes('--offline');
+if (publish) throw new Error('Script storico: i visual Highcharts non si aprono nella demo HTTP. Usa le correzioni native in repair-embedded-visuals-20261218.mjs e final-chart-corrections-20261218.mjs.');
 const viewIndex = process.argv.indexOf('--view');
 const onlyView = viewIndex < 0 ? null : process.argv[viewIndex + 1];
 const views = ['control-tower', 'strutture', 'mezzi', 'autorizzazione', 'accreditamento', 'visite'];

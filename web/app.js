@@ -22,13 +22,13 @@ const quicksightMetadata = {
   workspace: { title: 'La mia scrivania', subtitle: 'Attività e scadenze del profilo sintetico selezionato' }
 };
 const quicksightEditorial = {
-  'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', summary: 'Un colpo d’occhio su carico, rischio e scadenze. Il registro delle pratiche è nel foglio Registro.', mark: '◎' },
-  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', summary: 'La mappa di sinistra colora le province in base al numero di sedi: selezionane una per vedere i punti delle singole sedi nello stesso riquadro. Il controllo Provincia riporta a TUTTE; la mappa di destra conserva la suddivisione per ULSS.', mark: '⌖' },
-  mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', summary: 'Cerca una targa nei filtri QuickSight per restringere le viste al mezzo. Il KPI Provvedimenti indica quanti atti sono collegati; composizione, stato e chilometraggio descrivono il parco.', mark: '◉' },
-  autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', summary: 'La distribuzione dei tempi evidenzia mediane e casi anomali; il flusso mette in relazione priorità e fase corrente.', mark: '◇' },
-  accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', summary: 'Il flusso delle richieste e la matrice dei pareri aiutano a individuare dove si concentra l’attesa.', mark: '▦' },
-  visite: { code: 'Pianificazione', cue: 'Agenda e capacità', summary: 'Il calendario mostra i periodi di carico; il radar confronta la capacità impegnata per competenza e area.', mark: '✳' },
-  workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', summary: 'Scadenze, urgenze e attività del profilo dimostrativo selezionato, con un calendario dei periodi più intensi.', mark: '▤' }
+  'control-tower': { code: 'Direzione', cue: 'Il quadro complessivo', mark: '◎' },
+  strutture: { code: 'Territorio', cue: 'Dalle province alle sedi', mark: '⌖' },
+  mezzi: { code: 'Trasporto e Soccorso', cue: 'Dotazione e titoli', mark: '◉' },
+  autorizzazione: { code: 'Istruttoria', cue: 'Tempi e avanzamento', mark: '◇' },
+  accreditamento: { code: 'Domande e pareri', cue: 'Relazioni da presidiare', mark: '▦' },
+  visite: { code: 'Pianificazione', cue: 'Agenda e capacità', mark: '✳' },
+  workspace: { code: 'Operatività', cue: 'Il lavoro assegnato', mark: '▤' }
 };
 const colors = ulssColors;
 const state = { view: 'control-tower', section: 'summary', mode: quicksightOnly ? 'quicksight' : 'preview', ulss: '', type: '', search: '', assignee: '', workspaceStatus: 'open', bootstrap: null, data: null, displayedRows: [], embedContext: null, embedExperience: null, embedDashboardId: null, embedLoading: false, embedLoaded: false, embedFinishing: false, forceMultiSheet: false, pendingView: null, renderId: 0 };
@@ -121,12 +121,9 @@ function pageHeader(data) {
   const modeSwitch = quicksightOnly ? '' : `<div class="head-actions"><div class="mode-switch" role="group" aria-label="Modalità di visualizzazione"><button id="previewMode" class="${state.mode === 'preview' ? 'selected' : ''}" aria-pressed="${state.mode === 'preview'}">Dati demo</button><button id="quickMode" class="${state.mode === 'quicksight' ? 'selected' : ''}" aria-pressed="${state.mode === 'quicksight'}">QuickSight${configured ? '' : ' · da collegare'}</button></div></div>`;
   if (quicksightOnly) {
     const editorial = quicksightEditorial[state.view];
-    const description = state.section === 'detail'
-      ? 'Grafici di approfondimento. Usa Sintesi per tornare alla visione d’insieme.'
-      : state.section === 'register' ? 'Registro dei dati nel perimetro selezionato.' : editorial.summary;
     const tabs = [['summary', 'Sintesi'], ['detail', 'Approfondimenti'], ['register', 'Registro']]
       .map(([value, label]) => `<button type="button" data-sheet-view="${value}" class="${state.section === value ? 'active' : ''}" aria-pressed="${state.section === value}">${label}</button>`).join('');
-    return `<div id="pageHeader"><div class="editorial-head"><div class="editorial-copy"><span class="editorial-code">${escapeHtml(editorial.code)}</span><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(description)}</p></div><div class="editorial-signature" aria-hidden="true"><span>${escapeHtml(editorial.mark)}</span><small>${escapeHtml(editorial.cue)}</small></div></div><nav class="section-tabs" aria-label="Livello di lettura del cruscotto">${tabs}</nav></div>`;
+    return `<div id="pageHeader"><div class="editorial-head"><div class="editorial-copy"><span class="editorial-code">${escapeHtml(editorial.code)}</span><h1>${escapeHtml(data.title)}</h1></div><div class="editorial-signature" aria-hidden="true"><span>${escapeHtml(editorial.mark)}</span><small>${escapeHtml(editorial.cue)}</small></div></div><nav class="section-tabs" aria-label="Livello di lettura del cruscotto">${tabs}</nav></div>`;
   }
   return `<div id="pageHeader"><div class="eyebrow">Governance degli accreditamenti / ${escapeHtml(labels[state.view])}</div><div class="page-head"><div><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(data.subtitle)}</p></div>${modeSwitch}</div></div>`;
 }
