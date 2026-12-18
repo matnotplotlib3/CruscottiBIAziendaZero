@@ -1,8 +1,6 @@
 # Cruscotti BI · Azienda Zero
 
-Demo di Business Intelligence per autorizzazione, accreditamento e governo delle strutture sociosanitarie del Veneto. Il portale locale incorpora **sei dashboard private Amazon QuickSight**; ogni grafico, KPI, mappa, tabella e filtro analitico della demo corrente è configurato in QuickSight. Il frontend gestisce navigazione, aspetto esterno e incorporamento, senza ricalcolare i dati. La [self-BI](https://github.com/LaifeReply/azero-selfbi) è un progetto separato.
-
-## Cosa si vede
+Demo di Business Intelligence per autorizzazione, accreditamento e governo delle strutture sanitarie e sociosanitarie del Veneto. Il portale locale incorpora **sei dashboard private Amazon QuickSight**; ogni grafico, KPI, mappa, tabella e filtro analitico della demo corrente è configurato in QuickSight. Il frontend gestisce navigazione, aspetto esterno e incorporamento, senza ricalcolare i dati. 
 
 | Cruscotto | Contenuti principali |
 | --- | --- |
