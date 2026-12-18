@@ -213,6 +213,19 @@ integration.ChartConfiguration.VisualPalette = { ColorMap: [
   { Element: { FieldId: integrationColorFieldId, FieldValue: 'Con integrazione aperta' }, Color: '#C86B65' }
 ] };
 integration.ChartConfiguration.Legend.Height = '60px';
+const availability = additions.visite.find(item =>
+  item.BarChartVisual?.VisualId === 'vi-evaluator-availability').BarChartVisual;
+availability.Title = title('Ore residue per competenza nel periodo');
+availability.Subtitle = title('Somma mensile delle ore dichiarate meno quelle impegnate, per tutti i valutatori');
+availability.ChartConfiguration.CategoryAxis = { AxisOffset: '220px' };
+availability.ChartConfiguration.ValueLabelOptions.AxisLabelOptions[0].CustomLabel = 'Ore residue cumulate';
+availability.ChartConfiguration.FieldWells.BarChartAggregatedFieldWells.Values[0].NumericalMeasureField.FormatConfiguration = {
+  FormatConfiguration: { NumberDisplayFormatConfiguration: {
+    NumberScale: 'NONE', DecimalPlacesConfiguration: { DecimalPlaces: 0 },
+    SeparatorConfiguration: { DecimalSeparator: 'COMMA', ThousandsSeparator: {
+      Symbol: 'DOT', Visibility: 'VISIBLE', GroupingStyle: 'DEFAULT' } }
+  } }
+};
 const tableFields = {
   'control-tower': [
     ['responsabile', 'Responsabile'], ['data_ultima_attivita', 'Ultima attività'],
@@ -415,6 +428,23 @@ function clarifyIntegration(definition) {
     }
   }
 }
+function clarifyAvailability(definition) {
+  const sheet = definition.Sheets.find(item => item.Visuals.some(v =>
+    v.BarChartVisual?.VisualId === 'vi-evaluator-availability'));
+  if (!sheet) return;
+  const visual = sheet.Visuals.find(item =>
+    item.BarChartVisual?.VisualId === 'vi-evaluator-availability').BarChartVisual;
+  visual.Title = structuredClone(availability.Title);
+  visual.Subtitle = structuredClone(availability.Subtitle);
+  const chart = visual.ChartConfiguration;
+  chart.CategoryAxis = structuredClone(availability.ChartConfiguration.CategoryAxis);
+  chart.ValueLabelOptions = structuredClone(availability.ChartConfiguration.ValueLabelOptions);
+  chart.FieldWells.BarChartAggregatedFieldWells.Values =
+    structuredClone(availability.ChartConfiguration.FieldWells.BarChartAggregatedFieldWells.Values);
+  const element = sheet.Layouts[0].Configuration.GridLayout?.Elements.find(item =>
+    item.ElementId === 'vi-evaluator-availability');
+  if (element && element.RowSpan < 18) element.RowSpan = 18;
+}
 async function waitForAnalysis(id) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const result = await aws('describe-analysis', ['--aws-account-id', config.accountId, '--analysis-id', id]);
@@ -442,7 +472,7 @@ for (const view of paths) {
   const ids = visual.map(item => Object.values(item)[0].VisualId);
   sheet.Visuals.push(...visual);
   if (ids.length) { addLayout(sheet, ids); addFilters(view, definition, sheet, ids); }
-  if (view === 'visite') clarifyRecurrence(definition);
+  if (view === 'visite') { clarifyRecurrence(definition); clarifyAvailability(definition); }
   if (view === 'accreditamento') clarifyIntegration(definition);
   const columns = addTableFields(view, definition);
   console.log(`${view}: ${ids.length} grafici, ${columns} colonne del Registro da aggiungere`);
